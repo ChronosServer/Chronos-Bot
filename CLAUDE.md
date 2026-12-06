@@ -191,6 +191,32 @@ Loop state is kept in `sync_state.json`. nginx only serves these files by name (
 `location ~ ^/data/(…)\.json$` whitelist in the site config). A new data file must be
 added to that whitelist, or it 404s.
 
+## Bolt map scanner (`boltmap/` + `commands/boltmapCommand.py`, 2026-12-06)
+Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-boltmap-scanner-design.md`.
+- Crawls the SMP nether from `bolt_map.start` (247 92 -146, a hub ramp rail) over touching
+  rails only, reading region files directly (`boltmap/world.py`, current chunk format; LZ4
+  chunks are counted as unreadable). Lines not rail-connected to the hub are not found (owner).
+- Writes `<website_path>/data/boltmap.json` (the page's format, keep its keys) and
+  `boltmap.svg` (**lines only**, owner: no markers/text; paths named `line-<i>-d<hub distance>`,
+  drawn away from the hub, for DaVinci write-on and a later site load animation).
+- `/boltscan` (admin) + weekly loop (hourly check, `boltmap_state.json`); restores the
+  previous map on failure or after a restart mid-scan; listed in `/sync_status`.
+- Owner rules: two lanes per line (one per direction); every line end is a station; the hub
+  is the crossing complex around 264 91 -162 (ramps lead to elevators, not followed); other
+  rail systems may touch lanes (piston filter); lines never cross over/under without joining.
+- `boltmap/` is plain Python (no discord), tested on the owner's litematic
+  (`tests/fixtures/`, origin -181 86 -1862). `update.sh` treats `boltmap/` as bot code.
+- Measured on the litematic, binding the tuning: lanes 6 apart on straights but ~14 on the
+  wide diagonals (pair range 3..16); 99.1% of lane rails have a piston within 2; inside a
+  station module the detector and activator rails are separate piston-less pieces (keep
+  either); the roof climb needs 3D simplification to come out "vertical".
+- Open minors (review, 2026-12-06): `!!reload` mid-scan can lose `boltmap.json.prev` and allow
+  a second scan; a crash between writing the new JSON and deleting `.prev` restores the older
+  map; chunk `xPos`/`zPos` not checked; `module_at` is O(complexes x machinery rails); SVG is
+  written before the JSON.
+- Status: merged to `master` 2026-12-06, **not deployed yet** (owner checks the nether region
+  path first, `TEMP_INFO.md`).
+
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from
 the last known value (tracked in `stat_current`/`scoreboard_current`). This is load-
@@ -330,7 +356,7 @@ tables) → SQLite → `api/` (FastAPI, read-only) → nginx `/api/stats/*` → 
 | `deploy/` | systemd units (snapshot, timer, api) + nginx snippet; `update.sh` (git-pull updater, see Deploy) + `check_config.py` |
 | `bot/merge_players.py`, `api/merges.py`, `player_merges.json` | account merges (alt → main): the one-time fold, the parser, the owner's list |
 | `bot/history_fill.py` | the 0 rows a server's first live run implies (keys only in backups) |
-| `tests/` | pytest, 522 tests (stats only; the Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
+| `tests/` | pytest, 566 tests (stats + the bolt map scanner's `test_boltmap_*`; the Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
 | `docs/STATS_PLAN.md` | agreed scope, hard rules, build order/status |
 | `docs/STATS_API.md` | the HTTP contract for the website (copy into the website repo) |
 | `docs/STATS_DATABASE.md` | operator guide: config, first setup, upgrade, health checks, backup, reset |

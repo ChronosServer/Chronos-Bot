@@ -556,7 +556,7 @@ class sync(commands.Cog):
     async def sync_status(self, ctx):
         health = getattr(self.bot, 'sync_health', {})
         lines = []
-        for name in ('storage', 'archive', 'status', 'members'):
+        for name in ('storage', 'archive', 'status', 'members', 'boltmap'):
             s = health.get(name)
             if not s:
                 lines.append(f"• {name}: has not run since the bot started")
@@ -571,6 +571,9 @@ class sync(commands.Cog):
         loops = [('storage+archive loop', self.heavy_loop), ('status loop', self.status_loop)]
         if members_cog:
             loops.append(('members loop', members_cog.export_loop))
+        bolt_cog = self.bot.get_cog('boltmap')
+        if bolt_cog:
+            loops.append(('bolt map loop (weekly scan, checks hourly)', bolt_cog.scan_loop))
         lines.append('')
         for label, loop in loops:
             nxt = loop.next_iteration

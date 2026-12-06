@@ -92,6 +92,7 @@ the Chronos guild only. `help` lists everything.
 
 * Admin only (Discord administrator; `ban` needs Ban Members)
     - ban | ban a user by ID, optionally deleting their recent messages
+    - boltscan | scan the SMP nether bolt network and update the website's bolt map (+ an SVG of it)
     - color | change a player's color on the SMP (scoreboard teams), or list the colors
     - execute | run a console command on a server via RCON
     - purge | delete the most recent messages in the channel
@@ -121,8 +122,9 @@ the Chronos guild only. `help` lists everything.
     - worldsize | size on disk of every world, the SMP recordings and the webserver
 
 Background jobs (no command needed): server status to the website every 5 minutes,
-storage scan + forum archive every 8 hours, member directory every hour, and crash
-report alerts posted to the crash log channel as soon as a server writes one.
+storage scan + forum archive every 8 hours, member directory every hour, a bolt network
+scan every week (Sunday 04:00 UTC, see `docs/BOLTMAP.md`), and crash report alerts posted
+to the crash log channel as soon as a server writes one.
 
 ## Version History
 * 1.0
@@ -130,3 +132,5 @@ report alerts posted to the crash log channel as soon as a server writes one.
 * Stats backend
     * Change-only stats snapshots, derived achievements and the read-only stats API for the website
     * Python 3.14 support (`nest_asyncio` removed)
+* Bolt map scanner
+    * `/boltscan` + weekly scan of the SMP nether bolt network from region files: `boltmap.json` for the website's bolt map and a lines-only `boltmap.svg`

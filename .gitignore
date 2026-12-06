@@ -127,3 +127,6 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# bolt map scanner state (bot writes it)
+boltmap_state.json

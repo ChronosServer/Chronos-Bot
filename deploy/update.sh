@@ -165,7 +165,7 @@ main() {
   has '^(bot|sql|api|dictionaries)/|^player_merges\.json$' && STATS=1
   has '^(api|sql)/|^player_merges\.json$' && API=1
   has '^sql/' && SQL=1
-  has '^(main\.py|commands/|Chronos-Library/)' && BOT=1
+  has '^(main\.py|commands/|Chronos-Library/|boltmap/)' && BOT=1
   has '^requirements\.txt$' && REQ=1
 
   # ---------------------------------------------------------------- 3. pull
@@ -314,7 +314,7 @@ restart_bot() {  # the bot runs `python3 main.py` inside start.sh's restart loop
       kill -TERM "$found" && echo "bot stopped; start.sh restarts it in ~5 s"
     else
       echo "not restarted. Later: kill $found (start.sh restarts it), or in Discord !!reload"
-      echo "(!!reload only reloads commands/*.py, not main.py or Chronos-Library/)"
+      echo "(!!reload only reloads commands/*.py, not main.py, Chronos-Library/ or boltmap/)"
     fi
   else
     echo "the bot isn't under start.sh: restart it yourself in its screen/tmux session"
