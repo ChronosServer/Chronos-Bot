@@ -35,6 +35,10 @@ def test_run_scan_writes_files(tmp_path):
     assert rep.stations == len(doc["stations"]) and rep.junctions == len(doc["junctions"])
     assert rep.svg_path == os.path.join(cfg.data_dir, "boltmap.svg") and os.path.exists(rep.svg_path)
     assert not os.path.exists(os.path.join(cfg.data_dir, "boltmap.json.prev"))
+    assert rep.png_path == os.path.join(cfg.data_dir, "boltmap.png")
+    with open(rep.png_path, "rb") as f:
+        assert f.read(4)[1:] == b"PNG"
+    assert not os.path.exists(rep.png_path + ".tmp")
 
 
 def test_failure_restores_previous(tmp_path):

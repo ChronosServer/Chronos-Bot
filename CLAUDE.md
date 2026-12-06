@@ -196,9 +196,10 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
 - Crawls the SMP nether from `bolt_map.start` (247 92 -146, a hub ramp rail) over touching
   rails only, reading region files directly (`boltmap/world.py`, current chunk format; LZ4
   chunks are counted as unreadable). Lines not rail-connected to the hub are not found (owner).
-- Writes `<website_path>/data/boltmap.json` (the page's format, keep its keys) and
+- Writes `<website_path>/data/boltmap.json` (the page's format, keep its keys),
   `boltmap.svg` (**lines only**, owner: no markers/text; paths named `line-<i>-d<hub distance>`,
-  drawn away from the hub, for DaVinci write-on and a later site load animation).
+  drawn away from the hub, for DaVinci write-on and a later site load animation) and
+  `boltmap.png` (same lines, transparent, longest side 4096 px; Pillow, owner's request).
 - `/boltscan` (admin) + weekly loop (hourly check, `boltmap_state.json`); restores the
   previous map on failure or after a restart mid-scan; listed in `/sync_status`.
 - Owner rules: two lanes per line (one per direction); every line end is a station; the hub
@@ -214,8 +215,10 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   a second scan; a crash between writing the new JSON and deleting `.prev` restores the older
   map; chunk `xPos`/`zPos` not checked; `module_at` is O(complexes x machinery rails); SVG is
   written before the JSON.
-- Status: merged to `master` 2026-12-06, **not deployed yet** (owner checks the nether region
-  path first, `TEMP_INFO.md`).
+- Status: deployed 2026-12-06. First live scan: 16 s, 52,605 rails, 26,321 blocks of line,
+  36 junctions, 30 stations, 0 unreadable chunks; the litematic area matches. Open: 4 odd spots
+  for the owner to check in game (`TEMP_INFO.md`), and 97 of 193 segments are < 8 blocks
+  (elbows and same-direction pieces split by height changes).
 
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from

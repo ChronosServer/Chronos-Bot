@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 
 from boltmap.analyze import Line, Network, Node
 from boltmap.geometry import build_segments
-from boltmap.output import build_document, progress_document, render_svg
+from boltmap.geometry import Branch
+from boltmap.output import build_document, progress_document, render_png, render_svg
 
 PAGE_SEGMENT_KEYS = {"type", "direction", "length", "start", "end", "hub_distance"}
 
@@ -80,3 +81,27 @@ def test_svg_lines_only():
     assert paths[0].get("d").startswith("M0 0 ")   # drawn from the hub outward
     for bad in ("text", "rect", "circle", "transform", "class", "<use"):
         assert bad not in svg
+
+
+def test_png_lines_on_transparent():
+    import io
+    from PIL import Image
+    branches = [Branch(0, [(0, 92, 0), (1000, 92, 0)], 0),
+                Branch(1, [(0, 92, 0), (0, 92, 500)], 0)]
+    img = Image.open(io.BytesIO(render_png(branches, max_side=1000, margin=32)))
+    assert img.mode == "RGBA"
+    assert max(img.size) == 1000                      # longest side scaled to max_side
+    w, h = img.size
+    s = (w - 1) / (1000 + 64)                         # px per block
+    on_line = img.getpixel((round((500 + 32) * s), round(32 * s)))
+    assert on_line[3] > 200
+    assert all(abs(c - e) <= 2 for c, e in zip(on_line[:3], (0xEB, 0xE8, 0xE6)))   # resampling rounds
+    assert img.getpixel((w - 2, h - 2))[3] == 0       # background is transparent
+    assert img.getpixel((round(32 * s), round((250 + 32) * s)))[3] > 200   # the south line
+
+
+def test_png_empty_network():
+    import io
+    from PIL import Image
+    img = Image.open(io.BytesIO(render_png([])))
+    assert img.size[0] > 0 and img.getpixel((0, 0))[3] == 0

@@ -1,4 +1,4 @@
-"""One whole scan: crawl -> analyze -> segments -> boltmap.json + boltmap.svg, with the previous
+"""One whole scan: crawl -> analyze -> segments -> boltmap.json + boltmap.svg + boltmap.png, with the previous
 map kept as boltmap.json.prev until the new one is written (restored on any failure)."""
 import json
 import os
@@ -14,11 +14,12 @@ from boltmap.blocks import BlockSource
 from boltmap.config import BoltConfig
 from boltmap.crawl import ScanError, crawl
 from boltmap.geometry import build_segments
-from boltmap.output import build_document, progress_document, render_svg
+from boltmap.output import build_document, progress_document, render_png, render_svg
 from boltmap.world import RegionSource
 
 JSON_NAME = "boltmap.json"
 SVG_NAME = "boltmap.svg"
+PNG_NAME = "boltmap.png"
 
 
 @dataclass
@@ -33,12 +34,20 @@ class ScanReport:
     chunks_failed: int = 0
     seconds: float = 0.0
     svg_path: str | None = None
+    png_path: str | None = None
 
 
 def _write_atomic(path: str, text: str):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
+    os.replace(tmp, path)
+
+
+def _write_atomic_bytes(path: str, data: bytes):
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
     os.replace(tmp, path)
 
 
@@ -73,6 +82,7 @@ def run_scan(cfg: BoltConfig, source: BlockSource | None = None, now_fn=time.tim
     os.makedirs(cfg.data_dir, exist_ok=True)
     path = os.path.join(cfg.data_dir, JSON_NAME)
     svg_path = os.path.join(cfg.data_dir, SVG_NAME)
+    png_path = os.path.join(cfg.data_dir, PNG_NAME)
     previous = _read_json(path)
     try:
         if os.path.exists(path):
@@ -98,12 +108,13 @@ def run_scan(cfg: BoltConfig, source: BlockSource | None = None, now_fn=time.tim
             foreign_rails=result.foreign_rails, clipped=len(result.clipped),
             scan_seconds=seconds, now=datetime.fromtimestamp(now_fn(), timezone.utc))
         _write_atomic(svg_path, render_svg(branches))
+        _write_atomic_bytes(png_path, render_png(branches))
         _write_atomic(path, json.dumps(doc))
         if os.path.exists(path + ".prev"):
             os.remove(path + ".prev")
         return ScanReport(True, None, len(result.rails), len(doc["segments"]), len(doc["junctions"]),
                           len(doc["stations"]), doc["total_length"], doc["summary"]["chunks_failed"],
-                          round(seconds, 1), svg_path)
+                          round(seconds, 1), svg_path, png_path)
     except Exception as e:
         if not isinstance(e, ScanError):
             traceback.print_exc()

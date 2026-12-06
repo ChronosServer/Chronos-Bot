@@ -133,4 +133,4 @@ to the crash log channel as soon as a server writes one.
     * Change-only stats snapshots, derived achievements and the read-only stats API for the website
     * Python 3.14 support (`nest_asyncio` removed)
 * Bolt map scanner
-    * `/boltscan` + weekly scan of the SMP nether bolt network from region files: `boltmap.json` for the website's bolt map and a lines-only `boltmap.svg`
+    * `/boltscan` + weekly scan of the SMP nether bolt network from region files: `boltmap.json` for the website's bolt map and a lines-only `boltmap.svg` + `boltmap.png`

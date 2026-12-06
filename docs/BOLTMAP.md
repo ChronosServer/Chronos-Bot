@@ -6,7 +6,7 @@ hub and writes what the website's bolt map (`/boltmap/`) draws. Design:
 
 ## Running it
 - `/boltscan` (admin only, also `!!boltscan`): scans now and posts the result with
-  `boltmap.svg` attached.
+  `boltmap.svg` and `boltmap.png` attached.
 - Weekly: the cog checks every hour and scans when no scan succeeded since the last
   `weekly_day` + `weekly_time_utc` slot (default Sunday 04:00 UTC); a failed weekly scan is
   retried at most once a day. Survives restarts (last success and last attempt in
@@ -21,10 +21,13 @@ hub and writes what the website's bolt map (`/boltmap/`) draws. Design:
 |---|---|
 | `boltmap.json` | read by the page: `segments`, `junctions`, `stations`, `total_length`, `progress`; plus `segments[].hub_distance`, `generated_at`, `scan_seconds`, `summary` |
 | `boltmap.svg` | lines only, for video: one `<path>` per branch, drawn away from the hub |
+| `boltmap.png` | the same lines as a picture: transparent background, line colour `#ebe8e6`, north up, longest side 4096 px (~0.6 px per block on today's network) |
 | `boltmap.json.prev` | the previous map, only while a scan runs |
 
-`boltmap.json` is in the site's nginx `/data/` whitelist; `boltmap.svg` is not (add it to
-that regex only if it should be public; the Discord attachment works regardless).
+`boltmap.json` is in the site's nginx `/data/` whitelist; `boltmap.svg` and `boltmap.png` may
+not be (add them to that regex only if they should be public; the Discord attachments work
+regardless). Each scan overwrites `boltmap.png`: a `boltmap.png` there from before
+2026-12-06 (not written by this bot) is replaced.
 
 `summary`: `rails` (rails kept), `chunks_read`, `chunks_failed` (unreadable chunks, skipped:
 mid-save or LZ4-compressed; a line cut by one ends there without a station), `clipped` (rails at the `max_radius` edge), `single_lane` (lines

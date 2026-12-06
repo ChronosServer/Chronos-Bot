@@ -135,11 +135,17 @@ class boltmap(commands.Cog):
         if rep.chunks_failed:
             e.add_field(name='Unreadable chunks', value=f'{rep.chunks_failed} (skipped)')
         limit = ctx.guild.filesize_limit if ctx.guild else 10 * 1024 * 1024
-        if rep.svg_path and os.path.getsize(rep.svg_path) <= limit:
-            await reply(embed=e, file=discord.File(rep.svg_path, filename='boltmap.svg'))
-        else:
-            e.add_field(name='SVG', value=f'too big for Discord, on the server at `{rep.svg_path}`', inline=False)
-            await reply(embed=e)
+        files, total = [], 0
+        for path, name in ((rep.svg_path, 'boltmap.svg'), (rep.png_path, 'boltmap.png')):
+            if not path or not os.path.exists(path):
+                continue
+            size = os.path.getsize(path)
+            if total + size <= limit:   # the limit is per message
+                files.append(discord.File(path, filename=name))
+                total += size
+            else:
+                e.add_field(name=name, value=f'too big for Discord, on the server at `{path}`', inline=False)
+        await reply(embed=e, files=files)
 
 
 async def setup(bot):
