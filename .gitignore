@@ -138,3 +138,6 @@ private/
 
 # Discord <-> Minecraft account links (/player link), live data
 player_links.json
+
+# executing-plans scratch (ledger, briefs)
+.superpowers/

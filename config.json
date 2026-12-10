@@ -89,6 +89,20 @@
         "weekly_day": "sunday",
         "weekly_time_utc": "04:00"
     },
+    "player_command": {
+        "api_url": "http://127.0.0.1:8765/api/stats",
+        "site_url": "https://www.chronosmc.com",
+        "player_page_url": "https://www.chronosmc.com/stats/player/?scope={scope}&p={name}",
+        "links_path": "player_links.json",
+        "compare_default_stats": [
+            "minecraft:custom|minecraft:play_time",
+            "minecraft:custom|minecraft:deaths",
+            "minecraft:custom|minecraft:mob_kills",
+            "minecraft:custom|minecraft:walk_one_cm",
+            "minecraft:custom|minecraft:jump"
+        ],
+        "timeout_s": 10
+    },
     "stats_tracking": {
         "db_path": "/opt/chronos/stats/chronos-stats.db",
         "excluded_servers": [

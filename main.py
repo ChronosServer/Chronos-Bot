@@ -47,7 +47,10 @@ elif use_text_prefix:
     command_prefix = prefix
 else:
     command_prefix = commands.when_mentioned
-client = commands.Bot(command_prefix=command_prefix, case_insensitive=True, intents=intents)
+# Never ping anyone (owner, 2026-12-10): no @user/@role/@everyone and no reply pings,
+# whatever text a message carries.
+client = commands.Bot(command_prefix=command_prefix, case_insensitive=True, intents=intents,
+                      allowed_mentions=discord.AllowedMentions.none())
 
 if not (use_text_prefix or use_mention_prefix):
     @client.event
