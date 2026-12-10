@@ -3,8 +3,19 @@ import math
 from pathlib import Path
 
 import nbt.nbt as nbt
+import pytest
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "bolt_network_example.litematic"
+# The owner's schematics are world data: kept on the dev machine only (git-ignored, never
+# pushed; the repo is public). Tests that need one skip when it is missing.
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+FIXTURE = FIXTURES / "bolt_network_example.litematic"
+
+
+def require(path):
+    """Skip the test when a private fixture isn't on this machine."""
+    if not Path(path).exists():
+        pytest.skip(f"private fixture {Path(path).name} not present (not in git)")
+    return path
 ORIGIN = (-181, 86, -1862)  # the owner's litematic origin in the world
 
 
@@ -156,7 +167,7 @@ def litematic():
     """The fixture, loaded once per test session. Don't mutate it: copy .blocks first."""
     global _LITEMATIC
     if _LITEMATIC is None:
-        _LITEMATIC = LitematicSource(FIXTURE)
+        _LITEMATIC = LitematicSource(require(FIXTURE))
     return _LITEMATIC
 
 

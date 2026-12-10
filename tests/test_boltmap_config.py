@@ -5,7 +5,7 @@ import pytest
 
 from boltmap.blocks import RAILS
 from boltmap.config import load_bolt_config
-from boltmap_helpers import FIXTURE, LitematicSource
+from boltmap_helpers import FIXTURE, LitematicSource, require
 
 SERVER = {"smp_path": "/s", "smp_world_name": "w", "website_path": "/web"}
 
@@ -39,7 +39,7 @@ def test_override_and_validation():
 
 
 def test_litematic_source():
-    src = LitematicSource(FIXTURE)
+    src = LitematicSource(require(FIXTURE))
     assert src.block_at(247, 92, -146)[0] in RAILS
     assert len(src.positions(RAILS)) == 14366
     assert len(src.positions({"detector_rail"})) == 24

@@ -206,12 +206,15 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   is the crossing complex around 264 91 -162 (ramps lead to elevators, not followed); other
   rail systems may touch lanes (piston filter); lines never cross over/under without joining.
 - `boltmap/` is plain Python (no discord). `update.sh` treats `boltmap/` as bot code.
-- Tests run the whole scanner on the owner's schematics in `tests/fixtures/`:
+- **The owner's schematics are private world data: never commit them** (the repo is public;
+  they were purged from history 2026-12-10). They live git-ignored in `tests/fixtures/` on the
+  dev machine only; the tests that need them skip without them (`boltmap_helpers.require`).
+  Tests run the whole scanner on them:
   `bolt_network_example.litematic` (origin -181 86 -1862), and two stored as gzipped JSON of
   only rails, pistons, chests and hoppers + region boxes (the test helper's litematic reader
   is too slow for 5M blocks): `bolt_network_example_2.json.gz` (origin 264 124 -162: hub,
   station loops at -470/-262 -165, line dropping W to y 67, stations at 947 -634 / 954 -502) and
-  `bolt_network_example_3.json.gz` (same origin: the station loop station's cart loop).
+  `bolt_network_example_3.json.gz` (same origin: a station's cart-return loop).
 - Measured on the litematic, binding the tuning: lanes 6 apart on straights but ~14 on the
   wide diagonals (pair range 3..16); 99.1% of lane rails have a piston within 2; inside a
   station module the detector and activator rails are separate piston-less pieces (keep
@@ -220,7 +223,7 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   simplified piece snaps to one direction + offset, corners where neighbouring lines cross,
   runs < 5 blocks dropped; junctions at their arms' crossing; stations slid onto their line.
   A short single-lane piece between two stations is part of a station (cart-return loop) and
-  is dropped (`analyze._drop_station_machinery`; the station loop showed 4 stations, owner: one).
+  is dropped (`analyze._drop_station_machinery`; one such station showed as 4, owner: one).
 - The page (`ChronosServer.github.io/boltmap.html`) draws every segment one colour whatever its
   `type` (owner); the old dashed vertical style looked like a gap when zoomed. chronosmc.com is
   served from `/var/www/html` on the server: a website change goes live only with
@@ -230,8 +233,8 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   map; chunk `xPos`/`zPos` not checked; `module_at` is O(complexes x machinery rails); SVG is
   written before the JSON.
 - Status: deployed 2026-12-06 (first scan 16 s, 52,605 rails, 193 segments, 30 stations).
-  Drawing fix deployed 2026-12-10: 86 segments, every station but the station loop one has one
-  line. Station loop fix: pushed 2026-12-10, waiting for `update.sh` + `/boltscan`.
+  Drawing fix deployed 2026-12-10: 86 segments, every station but one has one
+  line. Cart-loop station fix: pushed 2026-12-10, waiting for `update.sh` + `/boltscan`.
 
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from

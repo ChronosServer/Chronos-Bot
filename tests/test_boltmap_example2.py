@@ -11,15 +11,15 @@ import pytest
 from boltmap.analyze import analyze
 from boltmap.crawl import CrawlResult, crawl, is_bolt_rail
 from boltmap.geometry import MIN_RUN, build_segments
-from boltmap_helpers import DictSource
+from boltmap_helpers import FIXTURES, DictSource, require
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "bolt_network_example_2.json.gz"
+FIXTURE = FIXTURES / "bolt_network_example_2.json.gz"
 HUB = (264, 91, -162)
 
 
 @pytest.fixture(scope="module")
 def built():
-    with gzip.open(FIXTURE, "rt", encoding="utf-8") as f:
+    with gzip.open(require(FIXTURE), "rt", encoding="utf-8") as f:
         doc = json.load(f)
     src = DictSource({(x, y, z): (n, {}) for x, y, z, n in doc["blocks"]})
     regions = doc["regions"]
@@ -92,13 +92,13 @@ def test_hub_has_four_arms(built):
     assert hub.connections == 4
 
 
-LOOP = Path(__file__).resolve().parent / "fixtures" / "bolt_network_example_3.json.gz"
+LOOP = FIXTURES / "bolt_network_example_3.json.gz"
 
 
-def test_loop_station_is_one_station():
+def test_cart_loop_station_is_one_station():
     # owner 2026-12-10: the line west from -1150 -1305 ends in ONE station; its cart-return
     # loop (lanes 2 apart west to -1383, then south) used to show as four stations
-    with gzip.open(LOOP, "rt", encoding="utf-8") as f:
+    with gzip.open(require(LOOP), "rt", encoding="utf-8") as f:
         doc = json.load(f)
     src = DictSource({(x, y, z): (n, {}) for x, y, z, n in doc["blocks"]})
     (x0, x1, z0, z1), = doc["regions"]

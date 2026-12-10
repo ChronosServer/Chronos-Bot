@@ -59,7 +59,7 @@ rail systems touching the network, left out).
   with a chest/hopper), pass-through (2 opposite lines: dissolved), junction (anything else;
   `connections` = lines meeting, 2 = a turn). Every line end is a station (the drop-in /
   slime-elevator kind), except ends at `max_radius`. A short single-lane piece between two
-  stations is part of a station (a cart-return loop, e.g. the station loop at -1383 -1300) and
+  stations is part of a station (a cart-return loop) and
   is dropped, with any station it leaves without a line.
 - Lines become straight segments in 8 directions (`N` = -z). `vertical` = rises or drops at
   least 8 blocks and at least 1 per 4 along (the page draws every type the same colour since
@@ -71,14 +71,12 @@ rail systems touching the network, left out).
   onto its line (its detector/activator rails are on one lane, a few blocks off centre); a line
   whose last few blocks bend at a crossing goes straight into the node instead.
 
-Tuning constants are at the top of `boltmap/analyze.py` and `boltmap/crawl.py`; tests run the
-whole scanner on `tests/fixtures/bolt_network_example.litematic` (the owner's schematic,
-origin (-181, 86, -1862)) and on `tests/fixtures/bolt_network_example_2.json.gz` (the owner's
-second schematic, origin (264, 124, -162): the hub, station loops, a line dropping to y 67;
-stored as only the rails, pistons, chests and hoppers plus its region boxes, since the
-litematic reader is too slow for its 5M blocks) and `bolt_network_example_3.json.gz`
-(the station loop station's cart loop, same origin), so `python -m pytest tests/test_boltmap_*.py`
-checks a change.
+Tuning constants are at the top of `boltmap/analyze.py` and `boltmap/crawl.py`. Tests run the
+whole scanner on the owner's schematics (`bolt_network_example.litematic`, origin
+(-181, 86, -1862), and `bolt_network_example_2.json.gz` / `_3.json.gz`, origin (264, 124, -162),
+stored as only rails, pistons, chests and hoppers). They are world data, so they are
+git-ignored and kept on the dev machine only, never pushed; without them those tests skip.
+`python -m pytest tests/test_boltmap_*.py` checks a change.
 
 ## The page (`ChronosServer.github.io/boltmap.html`)
 Draws `segments` start to end in one colour whatever their `type` (owner, 2026-12-10; the
