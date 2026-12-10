@@ -90,3 +90,24 @@ def test_hub_has_four_arms(built):
     net, segments = built
     (hub,) = [n for n in net.nodes.values() if n.kind == "hub"]
     assert hub.connections == 4
+
+
+LOOP = Path(__file__).resolve().parent / "fixtures" / "bolt_network_example_3.json.gz"
+
+
+def test_loop_station_is_one_station():
+    # owner 2026-12-10: the line west from -1150 -1305 ends in ONE station; its cart-return
+    # loop (lanes 2 apart west to -1383, then south) used to show as four stations
+    with gzip.open(LOOP, "rt", encoding="utf-8") as f:
+        doc = json.load(f)
+    src = DictSource({(x, y, z): (n, {}) for x, y, z, n in doc["blocks"]})
+    (x0, x1, z0, z1), = doc["regions"]
+    c = crawl(src, (-1300, 67, -1308), HUB, 7500, 3_000_000)   # from the bolt, like a live scan
+    clipped = {p for p in c.rails if min(p[0] - x0, x1 - p[0], p[2] - z0, z1 - p[2]) <= 1}
+    net = analyze(CrawlResult(rails=c.rails, clipped=clipped, foreign_rails=c.foreign_rails),
+                  src, HUB, 40)
+    segments, _ = build_segments(net)
+    stations = [n for n in net.nodes.values() if n.kind == "station"]
+    assert len(stations) == 1 and stations[0].connections == 1
+    assert stations[0].pos[2] == -1305 and -1390 <= stations[0].pos[0] <= -1360
+    assert all(s.start[2] == s.end[2] == -1305 for s in segments)   # straight in, no jog

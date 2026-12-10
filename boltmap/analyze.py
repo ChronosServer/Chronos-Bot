@@ -472,7 +472,33 @@ def analyze(crawl: CrawlResult, source: BlockSource, hub_center: Pos, hub_radius
         for nid in ids:
             if nid is not None:
                 nodes[nid].connections += 1
+    lines = _drop_station_machinery(nodes, lines)
     # complexes with no lines at all (isolated) still matter if they are the hub
     if hub_complex is not None and hub_complex not in node_of_complex:
         node_of_complex[hub_complex] = new_node("hub", hub_center)
     return Network(nodes, lines, {"single_lane": single, "dead_ends_clipped": dead_clipped})
+
+
+def _drop_station_machinery(nodes: dict[int, Node], lines: list[Line]) -> list[Line]:
+    """A short single-lane piece between two stations is part of a station (a cart-return loop,
+    owner 2026-12-10: one station's loop showed as four stations), not a
+    line: drop it, and drop a station left with no line. Repeats, since dropping one piece can
+    leave the next one between two stations."""
+    def hlen(pts):
+        return sum(math.hypot(b[0] - a[0], b[2] - a[2]) for a, b in zip(pts, pts[1:]))
+
+    changed = True
+    while changed:
+        changed = False
+        for ln in lines:
+            if ln.lanes != 1 or ln.a is None or ln.b is None or hlen(ln.points) >= RAMP_MAX:
+                continue
+            if nodes[ln.a].kind == "station" and nodes[ln.b].kind == "station":
+                lines = [x for x in lines if x is not ln]
+                for nid in (ln.a, ln.b):
+                    nodes[nid].connections -= 1
+                    if nodes[nid].connections <= 0:
+                        del nodes[nid]
+                changed = True
+                break
+    return lines

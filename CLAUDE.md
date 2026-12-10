@@ -205,34 +205,33 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
 - Owner rules: two lanes per line (one per direction); every line end is a station; the hub
   is the crossing complex around 264 91 -162 (ramps lead to elevators, not followed); other
   rail systems may touch lanes (piston filter); lines never cross over/under without joining.
-- `boltmap/` is plain Python (no discord), tested on the owner's litematic
-  (`tests/fixtures/`, origin -181 86 -1862). `update.sh` treats `boltmap/` as bot code.
+- `boltmap/` is plain Python (no discord). `update.sh` treats `boltmap/` as bot code.
+- Tests run the whole scanner on the owner's schematics in `tests/fixtures/`:
+  `bolt_network_example.litematic` (origin -181 86 -1862), and two stored as gzipped JSON of
+  only rails, pistons, chests and hoppers + region boxes (the test helper's litematic reader
+  is too slow for 5M blocks): `bolt_network_example_2.json.gz` (origin 264 124 -162: hub,
+  station loops at -470/-262 -165, line dropping W to y 67, stations at 947 -634 / 954 -502) and
+  `bolt_network_example_3.json.gz` (same origin: the station loop station's cart loop).
 - Measured on the litematic, binding the tuning: lanes 6 apart on straights but ~14 on the
   wide diagonals (pair range 3..16); 99.1% of lane rails have a piston within 2; inside a
   station module the detector and activator rails are separate piston-less pieces (keep
   either); the roof climb needs 3D simplification to come out "vertical".
+- Drawing rules (owner, 2026-12-10, `boltmap/geometry.py`): clean turns, no small elbows. Each
+  simplified piece snaps to one direction + offset, corners where neighbouring lines cross,
+  runs < 5 blocks dropped; junctions at their arms' crossing; stations slid onto their line.
+  A short single-lane piece between two stations is part of a station (cart-return loop) and
+  is dropped (`analyze._drop_station_machinery`; the station loop showed 4 stations, owner: one).
+- The page (`ChronosServer.github.io/boltmap.html`) draws every segment one colour whatever its
+  `type` (owner); the old dashed vertical style looked like a gap when zoomed. chronosmc.com is
+  served from `/var/www/html` on the server: a website change goes live only with
+  `bash deploy.sh` in the website repo there, not with the GitHub push.
 - Open minors (review, 2026-12-06): `!!reload` mid-scan can lose `boltmap.json.prev` and allow
   a second scan; a crash between writing the new JSON and deleting `.prev` restores the older
   map; chunk `xPos`/`zPos` not checked; `module_at` is O(complexes x machinery rails); SVG is
   written before the JSON.
-- Status: deployed 2026-12-06. First live scan: 16 s, 52,605 rails, 26,321 blocks of line,
-  36 junctions, 30 stations, 0 unreadable chunks; the litematic area matches. Open: 4 odd spots
-  for the owner to check in game (`TEMP_INFO.md`).
-- Drawing round (2026-12-10, owner's screenshots): straightening rewritten (snapped runs, corners
-  at line crossings, runs < 5 blocks dropped, junctions at their arms' crossing, stations slid
-  onto their line); live scan had 97 of 193 segments < 8 blocks and a 1-7 block jog into 27 of
-  30 stations. Site (`ChronosServer.github.io/boltmap.html`): one colour for every segment
-  type (vertical was dashed: its dash grew with zoom and looked like a gap), round line caps.
-  Second litematic (`bolt_network_example_2.litematic`, origin 264 124 -162; hub, station loops
-  at -470/-262 -165, line dropping W to -1361 -1305, stations at 947 -634 / 954 -502) is in
-  `tests/fixtures/bolt_network_example_2.json.gz` (only rails, pistons, chests, hoppers + region
-  boxes; the test helper's litematic reader is too slow for 5M blocks) and
-  `tests/test_boltmap_example2.py` (4 of 5 fail on the old drawing). Deployed + rescanned
-  2026-12-10: 86 segments (was 193), every station but one has exactly one line, 947 -634
-  fixed. Open: 4 stations + short single-lane bits at -1361..-1383 -1280..-1310 y 78-86
-  (station machinery outside the litematic, x < -1375; litematic requested). The website
-  change needs `bash deploy.sh` in the website repo on the server (chronosmc.com is served from
-  /var/www/html, not GitHub Pages).
+- Status: deployed 2026-12-06 (first scan 16 s, 52,605 rails, 193 segments, 30 stations).
+  Drawing fix deployed 2026-12-10: 86 segments, every station but the station loop one has one
+  line. Station loop fix: pushed 2026-12-10, waiting for `update.sh` + `/boltscan`.
 
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from

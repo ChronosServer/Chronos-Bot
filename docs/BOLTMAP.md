@@ -58,7 +58,9 @@ rail systems touching the network, left out).
 - A cluster where lines meet: hub (near `hub_center`), station (detector + activator rails
   with a chest/hopper), pass-through (2 opposite lines: dissolved), junction (anything else;
   `connections` = lines meeting, 2 = a turn). Every line end is a station (the drop-in /
-  slime-elevator kind), except ends at `max_radius`.
+  slime-elevator kind), except ends at `max_radius`. A short single-lane piece between two
+  stations is part of a station (a cart-return loop, e.g. the station loop at -1383 -1300) and
+  is dropped, with any station it leaves without a line.
 - Lines become straight segments in 8 directions (`N` = -z). `vertical` = rises or drops at
   least 8 blocks and at least 1 per 4 along (the page draws every type the same colour since
   2026-12-10; only the tooltip names it).
@@ -74,7 +76,8 @@ whole scanner on `tests/fixtures/bolt_network_example.litematic` (the owner's sc
 origin (-181, 86, -1862)) and on `tests/fixtures/bolt_network_example_2.json.gz` (the owner's
 second schematic, origin (264, 124, -162): the hub, station loops, a line dropping to y 67;
 stored as only the rails, pistons, chests and hoppers plus its region boxes, since the
-litematic reader is too slow for its 5M blocks), so `python -m pytest tests/test_boltmap_*.py`
+litematic reader is too slow for its 5M blocks) and `bolt_network_example_3.json.gz`
+(the station loop station's cart loop, same origin), so `python -m pytest tests/test_boltmap_*.py`
 checks a change.
 
 ## The page (`ChronosServer.github.io/boltmap.html`)
