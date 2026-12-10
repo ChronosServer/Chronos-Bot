@@ -97,7 +97,7 @@ def test_card_full():
     e = player_card(p, BADGES, "https://h/head.png", "https://site/p")
     d = e.to_dict()
     assert d["title"] == "Chezloc"
-    assert "also known as Chez_old" in d["description"]
+    assert "also known as Chez\\_old" in d["description"]  # markdown-escaped
     assert "SMP · CMP" in d["description"]
     assert "(https://site/p)" in d["description"]
     assert d["thumbnail"]["url"] == "https://h/head.png"
@@ -193,3 +193,20 @@ def test_card_total_under_6000():
     e = player_card(p, BADGES, None, "https://site/p")
     assert len(e) <= 6000
     assert e.to_dict()["description"].endswith("(https://site/p)")
+
+
+def test_names_are_markdown_escaped():
+    from playerFormatLibrary import escape_md
+    assert escape_md("Under_score_") == r"Under\_score\_"
+    assert escape_md("a*b~c`d|e>f\\") == r"a\*b\~c\`d\|e\>f" + "\\\\"
+    c = {"players": [{"uuid": "a", "name": "Under_score_"}, {"uuid": "b", "name": "B"}],
+         "values": {"minecraft:custom|minecraft:jump": {"a": 5, "b": 1}}}
+    lines = compare_embed(c, ["minecraft:custom|minecraft:jump"], None, None).to_dict()["fields"][0]["value"]
+    assert lines.splitlines()[0] == r"**Under\_score\_: 5**"
+    p = _player(name="Top_dog_", aka=["old_name_"],
+                rivals=[{"category": "minecraft:mined", "stat_key": "minecraft:stone", "uuid_a": "x",
+                         "uuid_b": UUID, "other_name": "Riv_al_", "gap": 3, "overtake_days": None}])
+    d = player_card(p, BADGES, None, None).to_dict()
+    assert d["title"] == "Top_dog_"  # titles are shown as typed
+    assert r"also known as old\_name\_" in d["description"]
+    assert _fields(player_card(p, BADGES, None, None))["Rival"].startswith(r"Riv\_al\_")

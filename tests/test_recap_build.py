@@ -189,7 +189,7 @@ def test_names_are_markdown_escaped_and_scope_labels():
             "milestones": [], "firsts": [], "rivalries": [], "spotlight": None}
     embeds = recap_embeds(data, cfg, START, END)
     assert "**CMPs** · 3 deaths" in embeds[0].to_dict()["description"]
-    assert "1. \_under\_ · 1.0 h" in _section(embeds, "Most active")["description"]
+    assert r"1. \_under\_ · 1.0 h" in _section(embeds, "Most active")["description"]
 
 
 def test_feed_cap_is_shown():

@@ -1,6 +1,8 @@
 """Labels, units, badge names and the /player embeds, from stats API responses.
 
 Units and badge names follow docs/STATS_API.md (Units, Badges)."""
+import re
+
 import discord
 
 FOOTER = 'Chronos™'
@@ -41,6 +43,12 @@ def _clip(text, limit):
 
 def display_name(name, uuid):
     return name or uuid[:8]
+
+
+def escape_md(text):
+    """Escape Discord markdown in a name for descriptions / field values: MC names may
+    hold `_`, and `Under_score_` would otherwise render as Under + italic score."""
+    return re.sub(r'([*_~`|>\\])', lambda m: '\\' + m.group(1), text)
 
 
 def stat_label(category, key):
@@ -163,7 +171,7 @@ def player_card(p, badge_settings, head_url, page_url):
         title += ' (bot)'
     lines = []
     if p.get('aka'):
-        lines.append('also known as ' + ', '.join(p['aka']))
+        lines.append('also known as ' + ', '.join(escape_md(a) for a in p['aka']))
     if p.get('servers'):
         lines.append(' · '.join(s.upper() for s in p['servers']))
     link = f'[View on chronosmc.com]({page_url})' if page_url else None
@@ -198,7 +206,7 @@ def player_card(p, badge_settings, head_url, page_url):
     if rivals:
         r = rivals[0]
         ahead = r.get('uuid_a') == p['uuid']
-        other = display_name(r.get('other_name'), r.get('other_uuid') or '?')
+        other = escape_md(display_name(r.get('other_name'), r.get('other_uuid') or '?'))
         label = stat_label(r['category'], r['stat_key'])
         gap = format_value(r['category'], r['stat_key'], r['gap'])
         rival_lines.append(f'{other} · {label} · {gap} {"behind you" if ahead else "ahead"}')
@@ -228,7 +236,7 @@ def compare_embed(c, keys, range_name, requested_from):
         best = max(nums) if nums else 0
         lines = []
         for pl, v in zip(players, nums):
-            line = f'{display_name(pl.get("name"), pl["uuid"])}: {format_value(category, key, v)}'
+            line = f'{escape_md(display_name(pl.get("name"), pl["uuid"]))}: {format_value(category, key, v)}'
             lines.append(f'**{line}**' if v == best and any(nums) else line)
         if not range_name and players and not any(nums):
             lines.append('_nobody has this: check the spelling_')

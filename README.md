@@ -96,6 +96,7 @@ the Chronos guild only. `help` lists everything.
     - color | change a player's color on the SMP (scoreboard teams), or list the colors
     - execute | run a console command on a server via RCON
     - purge | delete the most recent messages in the channel
+    - recap | preview the weekly stats recap (only you see it) or post it now (`force` repeats a posted week)
     - reload | reload all command files and re-sync slash commands
     - restart | restart a server, optionally respawning its bots afterwards
     - setstatus | change the bot's status text
@@ -106,6 +107,7 @@ the Chronos guild only. `help` lists everything.
     - webserver | upload, delete or list files on the website file server
     - whitelist | add, remove or list whitelisted players (single name or a .txt file)
 * Members only (member, trial member or inactive member role from `config.json`)
+    - player link | link your Minecraft account to your Discord account (for `player me`)
     - region | download a region file and its entities file from a server
     - setdisplay | show a scoreboard in the SMP sidebar
     - structure | download, upload or list structure (.nbt) files on a server
@@ -115,6 +117,9 @@ the Chronos guild only. `help` lists everything.
     - help | list commands
     - online | which players are online on each server
     - ping | bot latency
+    - player | `info <name>`: a player's stats card (ranks, badges, milestones, firsts, rival);
+      `me`: your own card (needs `player link`); `compare <p1> <p2> ...`: up to 6 players side
+      by side, optionally over a time range; `unlink`: remove your link (admins: anyone's)
     - stats | leaderboards from player stats and scoreboards
     - status | which servers are online, and whether Main Storage is running
     - storage | count an item in Main/Dig Storage, or show the 10 most stored items
@@ -123,8 +128,13 @@ the Chronos guild only. `help` lists everything.
 
 Background jobs (no command needed): server status to the website every 5 minutes,
 storage scan + forum archive every 8 hours, member directory every hour, a bolt network
-scan every week (Sunday 04:00 UTC, see `docs/BOLTMAP.md`), and crash report alerts posted
-to the crash log channel as soon as a server writes one.
+scan every week (Sunday 04:00 UTC, see `docs/BOLTMAP.md`), a weekly stats recap posted to the
+recap channel (Monday 10:00 UTC, `weekly_recap` in `config.json`), and crash report alerts
+posted to the crash log channel as soon as a server writes one.
+
+`player` and the weekly recap read the stats API (`player_command.api_url`, default
+`http://127.0.0.1:8765/api/stats`), so they need `chronos-stats-api.service` running. The
+bot never pings anyone (`allowed_mentions` is off for every message).
 
 ## Version History
 * 1.0
@@ -134,3 +144,7 @@ to the crash log channel as soon as a server writes one.
     * Python 3.14 support (`nest_asyncio` removed)
 * Bolt map scanner
     * `/boltscan` + weekly scan of the SMP nether bolt network from region files: `boltmap.json` for the website's bolt map and a lines-only `boltmap.svg` + `boltmap.png`
+* Player cards + weekly recap
+    * `/player info|me|compare|link|unlink`: stats cards and comparisons in Discord from the stats API, self-service account links for members
+    * Weekly stats recap to a channel every Monday, `/recap preview|post`
+    * The bot never pings anyone

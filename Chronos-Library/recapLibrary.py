@@ -119,13 +119,11 @@ def pack_messages(embeds):
 
 from statsApiLibrary import StatsApiError  # noqa: E402
 from playerFormatLibrary import (  # noqa: E402
-    FOOTER, display_name, format_value, key_label, stat_label,
+    FOOTER, display_name, escape_md, format_value, key_label, stat_label,
 )
 
 
-def _esc(text):
-    """Escape Discord markdown (MC names may hold `_`: `_x_` would italicize)."""
-    return re.sub(r'([*_~`|>\\])', lambda m: '\\' + m.group(1), text)
+_esc = escape_md
 
 
 def _name(name, uuid):

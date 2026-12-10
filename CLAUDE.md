@@ -162,6 +162,8 @@ versa); nothing depends on being linked. Optional config block `player_command` 
 `statsApiLibrary.DEFAULTS`). **The bot never pings** (owner): `commands.Bot(...,
 allowed_mentions=AllowedMentions.none())` in main.py. `/stats` is unchanged (owner).
 `tests/test_player_cog.py` drives the cog against the real API app.
+Player names in descriptions / field values go through `playerFormatLibrary.escape_md`
+(`Under_score_` would italicize); embed titles are left as typed. The recap uses it too.
 
 ## Weekly recap (commands/recapCommand.py, 2026-12-10)
 Design: `docs/superpowers/specs/2026-12-10-weekly-recap-design.md`. Every Monday 10:00 UTC
@@ -403,7 +405,7 @@ tables) → SQLite → `api/` (FastAPI, read-only) → nginx `/api/stats/*` → 
 | `deploy/` | systemd units (snapshot, timer, api) + nginx snippet; `update.sh` (git-pull updater, see Deploy) + `check_config.py` |
 | `bot/merge_players.py`, `api/merges.py`, `player_merges.json` | account merges (alt → main): the one-time fold, the parser, the owner's list |
 | `bot/history_fill.py` | the 0 rows a server's first live run implies (keys only in backups) |
-| `tests/` | pytest, 566 tests (stats + the bolt map scanner's `test_boltmap_*`; the Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
+| `tests/` | pytest, 650 tests (stats, the bolt map scanner's `test_boltmap_*`, `/player` and the weekly recap `test_player_*` / `test_recap*`; the other Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
 | `docs/STATS_PLAN.md` | agreed scope, hard rules, build order/status |
 | `docs/STATS_API.md` | the HTTP contract for the website (copy into the website repo) |
 | `docs/STATS_DATABASE.md` | operator guide: config, first setup, upgrade, health checks, backup, reset |
