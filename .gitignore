@@ -135,3 +135,6 @@ boltmap_state.json
 # test fixtures made from them, screenshots. See private/README.md.
 private/
 *.litematic
+
+# Discord <-> Minecraft account links (/player link), live data
+player_links.json
