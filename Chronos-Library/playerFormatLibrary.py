@@ -296,3 +296,19 @@ def compare_embed(c, keys, range_name, requested_from):
             lines.append('_nobody has this: check the spelling_')
         _field(e, stat_label(category, key), lines)
     return e
+
+
+def split_message(lines, limit=2000):
+    """Join lines into plain-text messages of at most `limit` chars each (Discord's message
+    limit); a single over-long line is cut."""
+    chunks, cur = [], ''
+    for line in lines:
+        line = line if len(line) <= limit else line[:limit - 1] + '…'
+        if cur and len(cur) + 1 + len(line) > limit:
+            chunks.append(cur)
+            cur = line
+        else:
+            cur = f'{cur}\n{line}' if cur else line
+    if cur:
+        chunks.append(cur)
+    return chunks

@@ -103,7 +103,8 @@ the Chronos guild only. `help` lists everything.
     - stattransfer | move all scoreboard stats from one player to another
     - sync | sync storage, server status, forum archive and member list to the website now
     - sync_members | re-export the member directory to the website now
-    - sync_status | show when each website sync last ran and when it runs next
+    - sync_status | show when each website sync last ran and when it runs next, and the
+      Minecraft link check (how many members are linked, renamed accounts, broken links)
     - webserver | upload, delete or list files on the website file server
     - whitelist | add, remove or list whitelisted players (single name or a .txt file)
 * Members only (member, trial member or inactive member role from `config.json`)
@@ -138,7 +139,10 @@ posted to the crash log channel as soon as a server writes one.
 `player`, `compare` and the weekly recap read the stats API (`player_command.api_url`, default
 `http://127.0.0.1:8765/api/stats`), so they need `chronos-stats-api.service` running. Every
 option shows its default in Discord. Links are kept in `player_links.json` (not in git) and
-exported with the member list. The bot never pings anyone (`allowed_mentions` is off for
+exported with the member list. Every hour, before that export, each link's Minecraft name is
+refreshed from the stats API (a rename shows up without re-linking); links to an account
+the stats don't know, or held by someone without a member role, are listed in `sync_status`
+(nothing is unlinked automatically; admins use `unlink @user`). The bot never pings anyone (`allowed_mentions` is off for
 every message).
 
 ## Version History
@@ -153,3 +157,4 @@ every message).
     * `/player`, `/compare`, `/link`, `/unlink`: stats cards and comparisons in Discord from the stats API, self-service account links for members (also in `members.json` for the website)
     * Weekly stats recap to a channel every Monday, `/recap preview|post`
     * The bot never pings anyone
+    * Linked Minecraft names refresh hourly; link health in `/sync_status`

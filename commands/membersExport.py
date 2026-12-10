@@ -11,8 +11,9 @@ import traceback
 from datetime import datetime
 
 sys.path.append('./Chronos-Library/')
-from playerLinkLibrary import LinkStore
-from statsApiLibrary import load_player_config
+from urllib.parse import quote
+from playerLinkLibrary import KEEP, LinkStore, refresh_links
+from statsApiLibrary import StatsApi, StatsApiError, load_player_config
 
 with open('config.json') as f:
     data = json.load(f)
@@ -21,10 +22,13 @@ ROLE_MEMBER = int(data['bot']['member_role'])
 ROLE_TRIAL = int(data['bot']['trial_member_role'])
 ROLE_INACTIVE = int(data['bot']['inactive_member_role'])
 DATA_DIR = os.path.join(data['server']['website_path'], 'data')
-LINKS = LinkStore(load_player_config(data)['links_path'])
+PLAYER_CFG = load_player_config(data)
+LINKS = LinkStore(PLAYER_CFG['links_path'])
 
 EXPORT_EVERY_HOURS = 1
 EXPORT_TIMEOUT = 180
+# the link check's own budget inside the export's: a slow stats API must not cost members.json
+LINK_CHECK_TIMEOUT = 45
 
 os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -54,10 +58,43 @@ class membersExport(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.lock = asyncio.Lock()
+        self.api = StatsApi(PLAYER_CFG['api_url'], PLAYER_CFG['timeout_s'])
         self.export_loop.start()
 
-    def cog_unload(self):
+    async def cog_unload(self):
         self.export_loop.cancel()
+        await self.api.close()
+
+    async def _current_name(self, uuid):
+        """The account's current name from the stats API; None if it doesn't know the uuid.
+        Raises when the API is unreachable (refresh_links then changes nothing)."""
+        try:
+            p = await self.api.get(f'/player/{quote(uuid, safe="")}', include_bots=True)
+        except StatsApiError as e:
+            if e.status == 404:  # unknown (or slur-blocked) account
+                return None
+            # that one account errors: skip it, don't block every other link's check
+            log(f"link check: {uuid}: HTTP {e.status} {e}")
+            return KEEP
+        return p.get('name')
+
+    async def _check_links(self, member_ids):
+        """Update linked names + build the /sync_status link report (bot.link_report).
+        Never raises: the member export must run whatever happens here."""
+        try:
+            report = await asyncio.wait_for(
+                refresh_links(LINKS, self._current_name, member_ids), LINK_CHECK_TIMEOUT)
+        except asyncio.TimeoutError:
+            # nothing is saved before every name is fetched, so cancelling changes nothing
+            log(f"link check gave up after {LINK_CHECK_TIMEOUT}s (stats API slow)")
+            return
+        except Exception as e:  # broken links file etc.
+            log(f"link check failed: {e!r}")
+            return
+        report['members'] = None if member_ids is None else len(member_ids)
+        self.bot.link_report = report
+        for discord_id, old, new in report['renamed']:
+            log(f"link {discord_id}: Minecraft name {old} -> {new}")
 
     @tasks.loop(hours=EXPORT_EVERY_HOURS)
     async def export_loop(self):
@@ -100,16 +137,23 @@ class membersExport(commands.Cog):
         if not self.bot.intents.members:
             raise RuntimeError("the Members intent is not enabled in the bot code (intents.members = True)")
 
+        complete = True
         try:
             await asyncio.wait_for(guild.chunk(), 90)
         except asyncio.TimeoutError:
             log("guild.chunk() timed out, using the members already cached")
+            complete = False
 
         roles_found = [guild.get_role(r) is not None for r in (ROLE_MEMBER, ROLE_TRIAL, ROLE_INACTIVE)]
         if not any(roles_found):
             raise RuntimeError("none of the member/trial/inactive role ids exist in this guild, check config.json")
         if len(guild.members) < 2:
             raise RuntimeError(f"only {len(guild.members)} member visible, the Members intent is probably not being delivered; keeping the old file")
+
+        # incomplete member list: don't flag uncached members as "no member role"
+        member_ids = {str(m.id) for m in guild.members
+                      if {r.id for r in m.roles} & {ROLE_MEMBER, ROLE_TRIAL, ROLE_INACTIVE}} if complete else None
+        await self._check_links(member_ids)
 
         try:
             links = LINKS.all()
@@ -122,7 +166,6 @@ class membersExport(commands.Cog):
         for member in guild.members:
             role_ids = {r.id for r in member.roles}
             # their own Discord name (profile display name, else username),
-            # not the nickname they have on the Chronos server
             # not the nickname they have on the Chronos server. id as a string
             # (too big for a JS number): the site keys people on it, since
             # members joke-rename each other. avatar = the account's own, not a

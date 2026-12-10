@@ -211,8 +211,12 @@ What they write to `<website_path>/data/`:
   Each entry also has `id` (Discord user id, a **string**: too big for a JS number),
   `username`, `global_name` (null if none); `avatar` is the account's own, not a per-server
   one (members joke-rename each other; the site keys people on `id`, 2026-11-26).
-  `minecraft`: the account linked with `/link`, `{"uuid", "name"}` (name as at link time), or
-  null; the site links the member to `/stats/player/?p=<uuid>` (2026-12-10). A broken
+  `minecraft`: the account linked with `/link`, `{"uuid", "name"}`, or null. Before each export
+  `_check_links` (`playerLinkLibrary.refresh_links`) updates every link's name from the stats
+  API (`/player/<uuid>`; API down = nothing changes; a `/link` meanwhile wins) and stores a report
+  in `bot.link_report`, shown by `/sync_status` (counts, renames, unknown uuids, links held by
+  non-members; **report only, never unlinks**, owner 2026-12-10; spec
+  `docs/superpowers/specs/2026-12-10-link-sync-health-design.md`); the site links the member to `/stats/player/?p=<uuid>` (2026-12-10). A broken
   `player_links.json` exports everyone with `null`, never stops the export.
 - `archive.json` posts and every `messages` entry carry `author_id` (string),
   `author_username`, `author_global_name` next to `author` / `author_avatar`. A saved thread
@@ -413,7 +417,7 @@ tables) → SQLite → `api/` (FastAPI, read-only) → nginx `/api/stats/*` → 
 | `deploy/` | systemd units (snapshot, timer, api) + nginx snippet; `update.sh` (git-pull updater, see Deploy) + `check_config.py` |
 | `bot/merge_players.py`, `api/merges.py`, `player_merges.json` | account merges (alt → main): the one-time fold, the parser, the owner's list |
 | `bot/history_fill.py` | the 0 rows a server's first live run implies (keys only in backups) |
-| `tests/` | pytest, 655 tests (stats, the bolt map scanner's `test_boltmap_*`, `/player` and the weekly recap `test_player_*` / `test_recap*`; the other Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
+| `tests/` | pytest, 663 tests (stats, the bolt map scanner's `test_boltmap_*`, `/player` and the weekly recap `test_player_*` / `test_recap*`; the other Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
 | `docs/STATS_PLAN.md` | agreed scope, hard rules, build order/status |
 | `docs/STATS_API.md` | the HTTP contract for the website (copy into the website repo) |
 | `docs/STATS_DATABASE.md` | operator guide: config, first setup, upgrade, health checks, backup, reset |

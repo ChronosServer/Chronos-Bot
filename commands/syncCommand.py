@@ -18,6 +18,11 @@ import requests
 import hashlib
 import re
 import urllib.parse
+import sys
+
+sys.path.append('./Chronos-Library/')
+from playerLinkLibrary import format_link_report
+from playerFormatLibrary import split_message
 
 # load config directly
 with open('config.json') as f:
@@ -564,8 +569,11 @@ class sync(commands.Cog):
             last_ok = f"<t:{int(s['last_ok'])}:R>" if s.get('last_ok') else 'never'
             line = f"{'✅' if s['ok'] else '❌'} {name}: last success {last_ok}, last run took {s['seconds']}s"
             if not s['ok']:
-                line += f"\n    error: {s['error']}"
+                err = str(s['error'])
+                line += f"\n    error: {err if len(err) <= 300 else err[:299] + '…'}"
             lines.append(line)
+        # link check (runs with the hourly members export): counts, renames, broken links
+        lines.extend(format_link_report(getattr(self.bot, 'link_report', None)))
 
         members_cog = self.bot.get_cog('membersExport')
         loops = [('storage+archive loop', self.heavy_loop), ('status loop', self.status_loop)]
@@ -582,7 +590,8 @@ class sync(commands.Cog):
             nxt = loop.next_iteration
             when = f"<t:{int(nxt.timestamp())}:R>" if nxt else 'unknown'
             lines.append(f"{'🟢' if loop.is_running() else '🔴 NOT RUNNING'} {label}, next run {when}")
-        await ctx.send('\n'.join(lines))
+        for chunk in split_message(lines):  # Discord: 2000 chars per message
+            await ctx.send(chunk)
 
 
 async def setup(bot):
