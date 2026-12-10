@@ -152,6 +152,17 @@ above). Missing flag = bot (fail closed). Default-excluded from leaderboards, to
   - Website files: `webserver` writes to `server.webserver_path`; `syncCommand` and
     `membersExport` write JSON to `<website_path>/data/`.
 
+## `/player` (commands/playerCommand.py, 2026-12-10)
+Design: `docs/superpowers/specs/2026-12-10-player-command-design.md`. `info` / `me` / `compare`
+(anyone) and `link` / `unlink` (members; admins may unlink anyone). Data **only from the stats
+API** (`Chronos-Library/statsApiLibrary.py`, aiohttp), never the DB, so the site's rules apply.
+Embeds built in `playerFormatLibrary.py` (units + badge names per `docs/STATS_API.md`). Links:
+`player_links.json` (git-ignored, `playerLinkLibrary.py`, one account per Discord user and vice
+versa); nothing depends on being linked. Optional config block `player_command` (defaults in
+`statsApiLibrary.DEFAULTS`). **The bot never pings** (owner): `commands.Bot(...,
+allowed_mentions=AllowedMentions.none())` in main.py. `/stats` is unchanged (owner).
+`tests/test_player_cog.py` drives the cog against the real API app.
+
 ## commands/syncCommand.py + membersExport.py
 Already hardened: every sync step isolated with its own timeout, atomic JSON writes
 (`write_json_atomic` → temp file + `os.replace`), loops auto-restart after a crash
