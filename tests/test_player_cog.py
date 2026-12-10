@@ -201,3 +201,18 @@ def test_unlink_other_needs_admin(cog):
     ctx = Ctx(user_id=3, admin=True)
     run(cog.unlink.callback(cog, ctx, other))
     assert ctx.last["description"] == "user1's link was removed."
+
+
+def test_unlink_text_form_typo_is_an_error_not_your_own_link(cog):
+    """`!!player unlink <typo>`: the member converter must fail, not fall back to None
+    (which would remove the caller's own link)."""
+    from discord.ext import commands
+    from discord.ext.commands.view import StringView
+
+    ctx = SimpleNamespace(guild=None, bot=SimpleNamespace(guilds=[], get_user=lambda _id: None),
+                          message=SimpleNamespace(mentions=[], guild=None),
+                          view=StringView("nosuchmember"),
+                          current_parameter=None, current_argument=None)
+    param = cog.unlink.clean_params["user"]
+    with pytest.raises(commands.BadArgument):
+        run(cog.unlink.transform(ctx, param, None))

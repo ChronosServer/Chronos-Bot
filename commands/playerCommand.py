@@ -131,8 +131,8 @@ class player(commands.Cog):
         await self._send_card(ctx, link['uuid'], scope, include_bots)
 
     @player.command(name='compare', description='Compare 2-6 players', help=(
-        '`!!player compare <p1> <p2> [p3..p6] [stat1..stat5] [scope] [range] [include_bots]`; '
-        'a stat is e.g. `mined|stone` or `scoreboard|digs`'))
+        '`!!player compare <p1> <p2> [p3..p6]` (default stats); '
+        'use the slash command `/player compare` to pick stats, scope or range'))
     @app_commands.rename(time_range='range')
     @app_commands.describe(p1='Player', p2='Player', p3='Player', p4='Player', p5='Player', p6='Player',
                            stat1='Stat (empty = play time, deaths, mob kills, distance walked, jumps)',
@@ -208,7 +208,9 @@ class player(commands.Cog):
     @player.command(name='unlink', description='Remove your account link (admins: anyone\'s)', help='`!!player unlink [user]` (user: Admin Only)')
     @app_commands.describe(user='Admins only: whose link to remove')
     @commands.guild_only()
-    async def unlink(self, ctx, user: Optional[discord.Member] = None):
+    # not Optional[...]: in the text form a failed Optional converter silently gives None,
+    # so `!!player unlink <typo>` would remove the caller's own link
+    async def unlink(self, ctx, user: discord.Member = None):
         await ctx.defer(ephemeral=True)
         target = user or ctx.author
         if target.id != ctx.author.id and not ctx.author.guild_permissions.administrator:
