@@ -227,10 +227,12 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   at -470/-262 -165, line dropping W to -1361 -1305, stations at 947 -634 / 954 -502) is in
   `tests/fixtures/bolt_network_example_2.json.gz` (only rails, pistons, chests, hoppers + region
   boxes; the test helper's litematic reader is too slow for 5M blocks) and
-  `tests/test_boltmap_example2.py` (4 of 5 fail on the old drawing). Still open after the next
-  live scan: the live map had 4 stations at -1361..-1383 -1280..-1310 (outside the litematic,
-  x < -1375) and a single-lane loop round the 947 -634 station that the litematic doesn't
-  reproduce (world changed since 2026-12-06, or rails outside it).
+  `tests/test_boltmap_example2.py` (4 of 5 fail on the old drawing). Deployed + rescanned
+  2026-12-10: 86 segments (was 193), every station but one has exactly one line, 947 -634
+  fixed. Open: 4 stations + short single-lane bits at -1361..-1383 -1280..-1310 y 78-86
+  (station machinery outside the litematic, x < -1375; litematic requested). The website
+  change needs `bash deploy.sh` in the website repo on the server (chronosmc.com is served from
+  /var/www/html, not GitHub Pages).
 
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from
