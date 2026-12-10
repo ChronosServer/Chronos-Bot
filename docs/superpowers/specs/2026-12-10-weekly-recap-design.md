@@ -40,5 +40,14 @@ dropped; a week with nothing at all posts one "Quiet week" line.
   many messages as needed.
 - Optional `weekly_recap` config block; every key has a default (live config.json untouched).
 
+## After review (2026-12-10)
+- Rivalries and the spotlight fact are read when posting (the API has no "as of" for them),
+  so a late post shows them as of then; the rest is exactly the week.
+- A failed Discord send never repeats a partly posted week; any error keeps the hourly pace.
+- `/recap preview` / `/recap post` use the last finished week (also on Monday before 10:00);
+  `post` refuses a week already posted unless `force`.
+- Known, not fixed: a server whose first tracked row falls inside the week counts its whole
+  total as that week's gain in the header (needs an API change; rare).
+
 ## Not doing
 Badges earned this week (needs a new API feed), per-hour activity, charts.

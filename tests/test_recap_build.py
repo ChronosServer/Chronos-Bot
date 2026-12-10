@@ -165,3 +165,56 @@ def test_spotlight_text_templates():
     assert spotlight_text({**base, "trigger": "mover", "detail": {"from": 100, "delta": 47900}}) == \
         "Placer went from 100 to 48,000 obsidian mined this week."
     assert spotlight_text({"trigger": None}) is None
+
+
+def test_negative_digging_gains_are_left_out():
+    class Fake:
+        async def get(self, path, timeout_s=None, **params):
+            if path == "/leaderboard" and params.get("kind") == "scoreboard":
+                return {"rows": [{"uuid": "a", "name": "A", "value": 50},
+                                 {"uuid": "b", "name": "B", "value": 0},
+                                 {"uuid": "c", "name": "C", "value": -12345}]}
+            if path == "/spotlight":
+                return {"trigger": None}
+            return {"rows": [], "series": {}}
+
+    data = run(collect(Fake(), load_recap_config({}), START, END))
+    assert data["diggers"] == [("A", 50)]
+
+
+def test_names_are_markdown_escaped_and_scope_labels():
+    cfg = load_recap_config({})
+    data = {"totals": {"cmps": [("minecraft:custom|minecraft:deaths", 3)]},
+            "active": [("_under_", 72000), ("x_", 3600)], "diggers": [], "gains": [],
+            "milestones": [], "firsts": [], "rivalries": [], "spotlight": None}
+    embeds = recap_embeds(data, cfg, START, END)
+    assert "**CMPs** · 3 deaths" in embeds[0].to_dict()["description"]
+    assert "1. \_under\_ · 1.0 h" in _section(embeds, "Most active")["description"]
+
+
+def test_feed_cap_is_shown():
+    class Endless:
+        async def get(self, path, timeout_s=None, **params):
+            if path == "/milestones":
+                return {"rows": [{"at": END - 10, "uuid": "a", "name": "A", "category": "minecraft:mined",
+                                  "key": "minecraft:stone", "threshold": 1000, "earliest_known": 0,
+                                  "approximate": 0}] * 200, "next": "more"}
+            if path == "/spotlight":
+                return {"trigger": None}
+            return {"rows": [], "series": {}, "next": None}
+
+    cfg = load_recap_config({})
+    data = run(collect(Endless(), cfg, START, END))
+    assert data["milestones_capped"] is True
+    assert _section(recap_embeds(data, cfg, START, END), "Milestones")["title"] == "Milestones this week (2000+)"
+
+
+def test_spotlight_custom_stats():
+    base = {"server_key": "smp", "uuid": "u", "name": "P", "category": "minecraft:custom",
+            "key": "minecraft:play_time", "value": 720000}
+    assert spotlight_text({**base, "trigger": "recent_milestone", "detail": {"threshold": 360000}}) == \
+        "P passed 5.0 h of play time."
+    assert spotlight_text({**base, "trigger": "outlier", "detail": {"ratio": 3.0}}) == \
+        "P has 3× more play time than the average player."
+    assert spotlight_text({**base, "trigger": "rare", "detail": {"holders": 2}}) == \
+        "Only 2 players have any play time. P has 10.0 h."

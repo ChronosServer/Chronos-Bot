@@ -56,3 +56,11 @@ def test_pack_messages_limits():
         assert sum(len(e) for e in m) <= 6000
     small = [discord.Embed(title=str(i)) for i in range(12)]
     assert [len(m) for m in pack_messages(small)] == [10, 2]
+
+
+def test_command_week_is_the_last_finished_week():
+    from recapLibrary import last_finished_week
+    # Monday 05:00, before the 10:00 post: the week that just ended
+    assert last_finished_week(utc(2026, 12, 14, 5), "monday") == (ts(2026, 12, 7), ts(2026, 12, 14))
+    assert last_finished_week(utc(2026, 12, 14, 0), "monday") == (ts(2026, 12, 7), ts(2026, 12, 14))
+    assert last_finished_week(utc(2026, 12, 13, 23), "monday") == (ts(2026, 11, 30), ts(2026, 12, 7))

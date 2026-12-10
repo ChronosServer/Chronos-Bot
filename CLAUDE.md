@@ -170,8 +170,10 @@ to Mon 00:00 UTC) goes to channel `1580528425033007144`: server totals, most act
 diggers (`dig-all`), biggest gains, milestones, firsts, rivalries, a spotlight fact. Built from
 the stats API only (`Chronos-Library/recapLibrary.py`); an API error drops one section, the API
 down = retry next hour. State `recap_state.json` (git-ignored, last posted week end); **first
-start without it posts nothing** (baseline). `/recap preview` / `/recap post` (admin). Listed
-in `/sync_status`.
+start without it posts nothing** (baseline). A failed send never repeats a partly posted week,
+and `tick` never raises (an exception would restart the loop every 30 s). `/recap preview` /
+`/recap post [force]` (admin, last finished week; `post` refuses an already posted week).
+Listed in `/sync_status`.
 
 ## commands/syncCommand.py + membersExport.py
 Already hardened: every sync step isolated with its own timeout, atomic JSON writes

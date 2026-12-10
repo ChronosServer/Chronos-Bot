@@ -6,6 +6,7 @@ docs/superpowers/specs/2026-12-10-weekly-recap-design.md"""
 import copy
 import json
 import os
+import re
 from datetime import datetime, time as dtime, timedelta, timezone
 
 DEFAULTS = {
@@ -32,6 +33,7 @@ DEFAULTS = {
     'top_n': 5,
     'feed_max': 8,
     'rivalries': 3,
+    'scope_labels': {'smp': 'SMP', 'cmps': 'CMPs'},
 }
 
 DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
@@ -64,6 +66,12 @@ def week_bounds(now, weekly_day, weekly_time_utc):
     slot = _slot(now, weekly_day, weekly_time_utc)
     end = datetime.combine(slot.date(), dtime(0, 0), tzinfo=timezone.utc)
     return int((end - timedelta(days=7)).timestamp()), int(end.timestamp())
+
+
+def last_finished_week(now, weekly_day):
+    """The latest full week (midnight to midnight UTC on `weekly_day`): what /recap
+    preview and /recap post mean, also before the day's posting time."""
+    return week_bounds(now, weekly_day, '00:00')
 
 
 def load_state(path):
@@ -114,6 +122,15 @@ from playerFormatLibrary import (  # noqa: E402
     FOOTER, display_name, format_value, key_label, stat_label,
 )
 
+
+def _esc(text):
+    """Escape Discord markdown (MC names may hold `_`: `_x_` would italicize)."""
+    return re.sub(r'([*_~`|>\\])', lambda m: '\\' + m.group(1), text)
+
+
+def _name(name, uuid):
+    return _esc(display_name(name, uuid))
+
 FEED_PAGE = 200
 FEED_MAX_PAGES = 10
 
@@ -138,7 +155,9 @@ async def _section(coro, empty):
 async def _top(api, stat, scope, start, end, limit):
     res = await api.get('/leaderboard', **_kind_params(stat), scope=scope, limit=limit,
                         **{'from': start, 'to': end})
-    return [(display_name(r.get('name'), r['uuid']), r['value']) for r in res.get('rows') or []]
+    # scoreboard gains keep their sign (a reset is negative): only real gains are a top list
+    return [(display_name(r.get('name'), r['uuid']), r['value']) for r in res.get('rows') or []
+            if (r.get('value') or 0) > 0]
 
 
 async def _totals(api, cfg, start, end):
@@ -159,7 +178,8 @@ async def _totals(api, cfg, start, end):
 
 async def _feed(api, path, start, end, extra):
     """Rows of a newest-first feed with start <= at < end, dated (not earliest_known),
-    observed (not approximate: those are dated at a backup)."""
+    observed (not approximate: those are dated at a backup). Returns (rows, capped):
+    capped = stopped at FEED_MAX_PAGES pages with more rows in the week."""
     rows, before = [], None
     for _ in range(FEED_MAX_PAGES):
         res = await api.get(path, limit=FEED_PAGE, before=before, **extra)
@@ -177,8 +197,9 @@ async def _feed(api, path, start, end, extra):
                 rows.append(r)
         before = res.get('next')
         if done or not before or not page:
-            break
-    return rows
+            return rows, False
+    print(f'[recap] {path}: stopped after {FEED_MAX_PAGES} pages, the count is a lower bound')
+    return rows, True
 
 
 async def collect(api, cfg, start, end):
@@ -193,8 +214,10 @@ async def collect(api, cfg, start, end):
         if top:
             gains.append((stat, top[0][0], top[0][1]))
     data['gains'] = gains
-    data['milestones'] = await _section(_feed(api, '/milestones', start, end, {}), [])
-    data['firsts'] = await _section(_feed(api, '/firsts', start, end, {'order': 'newest'}), [])
+    data['milestones'], data['milestones_capped'] = await _section(
+        _feed(api, '/milestones', start, end, {}), ([], False))
+    data['firsts'], data['firsts_capped'] = await _section(
+        _feed(api, '/firsts', start, end, {'order': 'newest'}), ([], False))
     riv = await _section(api.get('/rivalries', limit=cfg['rivalries']), {})
     data['rivalries'] = riv.get('rows') or []
     spot = await _section(api.get('/spotlight'), {})
@@ -223,12 +246,27 @@ def spotlight_text(s):
     if not s or not s.get('trigger'):
         return None
     cat, key = s.get('category') or '', s.get('key') or ''
-    name = display_name(s.get('name'), s.get('uuid') or '?')
+    name = _name(s.get('name'), s.get('uuid') or '?')
     d = s.get('detail') or {}
-    past, inf = VERBS.get(cat, ('reached', 'reach'))
-    thing = _thing(cat, key)
     value = format_value(cat, key, s.get('value') or 0)
     t = s['trigger']
+    if cat not in VERBS:
+        # custom stats and scoreboards: the stat name itself carries the meaning
+        thing = stat_label(cat, key).lower() if cat == 'minecraft:custom' else _thing(cat, key)
+        if t == 'outlier':
+            return f'{name} has {d.get("ratio", 0):g}× more {thing} than the average player.'
+        if t == 'rare':
+            return f'Only {d.get("holders")} players have any {thing}. {name} has {value}.'
+        if t == 'recent_milestone':
+            return f'{name} passed {format_value(cat, key, d.get("threshold") or 0)} of {thing}.'
+        if t == 'recent_first':
+            return f'{name} was the first on {(s.get("server_key") or "").upper()} with any {thing}.'
+        if t == 'mover':
+            return (f'{name} went from {format_value(cat, key, d.get("from") or 0)} to {value} '
+                    f'{thing} this week.')
+        return None
+    past, inf = VERBS[cat]
+    thing = _thing(cat, key)
     if t == 'outlier':
         return f'{name} has {past} {d.get("ratio", 0):g}× more {thing} than the average player.'
     if t == 'rare':
@@ -262,37 +300,40 @@ def recap_embeds(data, cfg, start, end):
     for scope, lines in (data.get('totals') or {}).items():
         if lines:
             parts = [f'{format_value(*s.split("|", 1), g)} {key_label(s).lower()}' for s, g in lines]
-            head.append(f'**{scope.upper()}** · ' + ' · '.join(parts))
+            label = (cfg.get('scope_labels') or {}).get(scope, scope.upper())
+            head.append(f'**{label}** · ' + ' · '.join(parts))
     sections = []
     active_cat, active_key = cfg['active_stat'].split('|', 1)
     if data.get('active'):
         sections.append(_embed(f'Most active · {key_label(cfg["active_stat"])}', [
-            f'{i}. {n} · {format_value(active_cat, active_key, v)}'
+            f'{i}. {_esc(n)} · {format_value(active_cat, active_key, v)}'
             for i, (n, v) in enumerate(data['active'], 1)]))
     if data.get('diggers'):
         sections.append(_embed(f'Top diggers · {cfg["digging_objective"]}', [
-            f'{i}. {n} · {v:,}' for i, (n, v) in enumerate(data['diggers'], 1)]))
+            f'{i}. {_esc(n)} · {v:,}' for i, (n, v) in enumerate(data['diggers'], 1)]))
     if data.get('gains'):
         sections.append(_embed('Biggest gains', [
-            f'{key_label(s)} · {n} · {format_value(*s.split("|", 1), v)}' for s, n, v in data['gains']]))
+            f'{key_label(s)} · {_esc(n)} · {format_value(*s.split("|", 1), v)}' for s, n, v in data['gains']]))
     fm = cfg['feed_max']
     ms = data.get('milestones') or []
     if ms:
-        lines = [f'{display_name(m.get("name"), m["uuid"])} · '
+        lines = [f'{_name(m.get("name"), m["uuid"])} · '
                  f'{format_value(m["category"], m["key"], m["threshold"])} {stat_label(m["category"], m["key"])} · '
                  f'<t:{m["at"]}:R>' for m in ms[:fm]]
-        sections.append(_embed(f'Milestones this week ({len(ms)})', lines + [x for x in [_more(ms, fm)] if x]))
+        count = f'{len(ms)}+' if data.get('milestones_capped') else len(ms)
+        sections.append(_embed(f'Milestones this week ({count})', lines + [x for x in [_more(ms, fm)] if x]))
     fs = data.get('firsts') or []
     if fs:
-        lines = [f'{display_name(f.get("name"), f["uuid"])} · first on {f["server_key"].upper()} · '
+        lines = [f'{_name(f.get("name"), f["uuid"])} · first on {f["server_key"].upper()} · '
                  f'{stat_label(f["category"], f["key"])} · <t:{f["at"]}:R>' for f in fs[:fm]]
-        sections.append(_embed(f'Firsts this week ({len(fs)})', lines + [x for x in [_more(fs, fm)] if x]))
+        count = f'{len(fs)}+' if data.get('firsts_capped') else len(fs)
+        sections.append(_embed(f'Firsts this week ({count})', lines + [x for x in [_more(fs, fm)] if x]))
     rv = data.get('rivalries') or []
     if rv:
         lines = []
         for r in rv:
-            a = display_name(r['a'].get('name'), r['a']['uuid'])
-            b = display_name(r['b'].get('name'), r['b']['uuid'])
+            a = _name(r['a'].get('name'), r['a']['uuid'])
+            b = _name(r['b'].get('name'), r['b']['uuid'])
             line = (f'{b} is {format_value(r["category"], r["key"], r["gap"])} behind {a} · '
                     f'{stat_label(r["category"], r["key"])}')
             if r.get('overtake_days') is not None:

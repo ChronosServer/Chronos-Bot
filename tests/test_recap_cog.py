@@ -89,3 +89,85 @@ def test_unavailable_posts_nothing(cog):
     assert cog.channel.sent == []
     assert load_state(cog.state_path) == {"last_week_end": WEEK_END - 7 * 86400}
     assert cog.bot.sync_health["recap"]["ok"] is False
+
+
+class FailingChannel(Channel):
+    """Sends `ok` messages, then raises like Discord would (403)."""
+
+    def __init__(self, ok):
+        super().__init__()
+        self.ok = ok
+
+    async def send(self, **kw):
+        import discord
+        if len(self.sent) >= self.ok:
+            raise discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "Missing Permissions")
+        self.sent.append(kw)
+
+
+def _two_message_week(cog, monkeypatch):
+    import discord
+    big = [discord.Embed(title=f"e{i}", description="x" * 4000) for i in range(2)]
+    monkeypatch.setattr(sys.modules["commands.recapCommand"], "recap_embeds", lambda *a: big)
+
+
+def test_send_fails_before_anything_went_out(cog, monkeypatch):
+    save_state(cog.state_path, WEEK_END - 7 * 86400)
+    cog.channel = FailingChannel(ok=0)
+    cog.bot.get_channel = lambda i: cog.channel
+    assert run(cog.tick(MONDAY_11)) == "send_failed"
+    assert load_state(cog.state_path) == {"last_week_end": WEEK_END - 7 * 86400}
+    assert cog.bot.sync_health["recap"]["ok"] is False
+
+
+def test_partial_send_is_not_repeated(cog, monkeypatch):
+    _two_message_week(cog, monkeypatch)
+    save_state(cog.state_path, WEEK_END - 7 * 86400)
+    cog.channel = FailingChannel(ok=1)
+    cog.bot.get_channel = lambda i: cog.channel
+    assert run(cog.tick(MONDAY_11)) == "send_failed"
+    assert load_state(cog.state_path) == {"last_week_end": WEEK_END}
+    assert run(cog.tick(MONDAY_11)) == "not_due"
+    assert len(cog.channel.sent) == 1
+
+
+def test_unexpected_error_is_recorded_not_raised(cog, monkeypatch):
+    save_state(cog.state_path, WEEK_END - 7 * 86400)
+
+    async def broken(*a):
+        raise KeyError("uuid")
+    monkeypatch.setattr(sys.modules["commands.recapCommand"], "collect", broken)
+    assert run(cog.tick(MONDAY_11)) == "error"
+    assert cog.channel.sent == []
+    assert "KeyError" in cog.bot.sync_health["recap"]["error"]
+
+
+def test_no_restart_after_unload(cog):
+    run(cog.cog_unload())
+    cog._restart()
+    assert not cog.recap_loop.is_running()
+
+
+class Ctx:
+    def __init__(self):
+        self.sent = []
+        self.interaction = None
+
+    async def defer(self, **kw):
+        pass
+
+    async def send(self, embed=None, embeds=None, **kw):
+        self.sent.append(embed.to_dict() if embed else [e.to_dict() for e in embeds])
+
+
+def test_post_refuses_a_week_already_posted(cog):
+    # Monday 05:00: the week that just ended (Dec 7-14) is what /recap post means
+    now = datetime(2026, 12, 14, 5, tzinfo=timezone.utc)
+    save_state(cog.state_path, WEEK_END)
+    ctx = Ctx()
+    run(cog.post_for(ctx, now, force=False))
+    assert "already posted" in ctx.sent[-1]["description"]
+    assert cog.channel.sent == []
+    run(cog.post_for(ctx, now, force=True))
+    assert len(cog.channel.sent) == 1
+    assert load_state(cog.state_path) == {"last_week_end": WEEK_END}

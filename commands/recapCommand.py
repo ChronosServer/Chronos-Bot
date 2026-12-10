@@ -14,8 +14,8 @@ from discord.ext import commands, tasks
 
 sys.path.append('./Chronos-Library/')
 from statsApiLibrary import StatsApi, StatsApiUnavailable, load_player_config
-from recapLibrary import (collect, is_due, load_recap_config, load_state, pack_messages,
-                          recap_embeds, save_state, week_bounds)
+from recapLibrary import (collect, is_due, last_finished_week, load_recap_config, load_state,
+                          pack_messages, recap_embeds, save_state, week_bounds)
 from playerFormatLibrary import FOOTER
 
 with open('config.json') as f:
@@ -39,13 +39,20 @@ class recap(commands.Cog):
         self.api = StatsApi(API_CFG['api_url'], API_CFG['timeout_s'])
         self.state_path = CFG['state_path']
         self.lock = asyncio.Lock()
+        self.unloaded = False
 
     async def cog_load(self):
         self.recap_loop.start()
 
     async def cog_unload(self):
+        self.unloaded = True
         self.recap_loop.cancel()
         await self.api.close()
+
+    def _restart(self):
+        # after !!reload this cog is gone: restarting its loop would post twice
+        if not self.unloaded and not self.recap_loop.is_running():
+            self.recap_loop.start()
 
     def _record(self, ok, seconds, err=''):
         health = getattr(self.bot, 'sync_health', None)
@@ -70,38 +77,64 @@ class recap(commands.Cog):
         week = await collect(self.api, CFG, start, end)
         return pack_messages(recap_embeds(week, CFG, start, end))
 
-    async def post_week(self, channel, start, end):
-        for embeds in await self.build(start, end):
-            await channel.send(embeds=embeds, allowed_mentions=NO_PINGS)
+    async def send_week(self, channel, start, end):
+        """Build, then send every message. Returns (messages sent, HTTPException or None).
+        The whole recap is built before the first send, so an unreachable API sends nothing."""
+        messages = await self.build(start, end)
+        sent = 0
+        for embeds in messages:
+            try:
+                await channel.send(embeds=embeds, allowed_mentions=NO_PINGS)
+            except discord.HTTPException as e:
+                return sent, e
+            sent += 1
+        return sent, None
 
     async def tick(self, now):
-        """One hourly check: 'baseline' | 'not_due' | 'posted' | 'unavailable' | 'no_channel'."""
+        """One hourly check: 'baseline' | 'not_due' | 'posted' | 'unavailable' |
+        'send_failed' | 'no_channel' | 'error'. Never raises: the loop keeps its hourly pace
+        (an exception would restart it every 30 s and could post the same week again)."""
         async with self.lock:
-            state = load_state(self.state_path)
-            due, end = is_due(state, now, CFG['weekly_day'], CFG['weekly_time_utc'])
-            if state['last_week_end'] is None:
-                # first start: don't post at deploy time, wait for the next slot
-                save_state(self.state_path, end)
-                log(f'no state yet: first recap after the next {CFG["weekly_day"]} {CFG["weekly_time_utc"]} UTC')
-                return 'baseline'
-            if not due:
-                return 'not_due'
             started = time.time()
-            channel = await self._channel()
-            if channel is None:
-                self._record(False, time.time() - started, f'channel {CFG["channel_id"]} not found')
-                return 'no_channel'
-            start, end = week_bounds(now, CFG['weekly_day'], CFG['weekly_time_utc'])
             try:
-                await self.post_week(channel, start, end)
-            except StatsApiUnavailable as e:
-                log(f'stats API unavailable, retrying next hour: {e}')
-                self._record(False, time.time() - started, f'stats API unavailable: {e}')
-                return 'unavailable'
+                return await self._tick(now, started)
+            except Exception as e:
+                log(f'recap failed: {e!r}')
+                traceback.print_exception(type(e), e, e.__traceback__)
+                self._record(False, time.time() - started, repr(e))
+                return 'error'
+
+    async def _tick(self, now, started):
+        state = load_state(self.state_path)
+        due, end = is_due(state, now, CFG['weekly_day'], CFG['weekly_time_utc'])
+        if state['last_week_end'] is None:
+            # first start: don't post at deploy time, wait for the next slot
             save_state(self.state_path, end)
-            self._record(True, time.time() - started)
-            log(f'posted the recap for the week ending {end}')
-            return 'posted'
+            log(f'no state yet: first recap after the next {CFG["weekly_day"]} {CFG["weekly_time_utc"]} UTC')
+            return 'baseline'
+        if not due:
+            return 'not_due'
+        channel = await self._channel()
+        if channel is None:
+            self._record(False, time.time() - started, f'channel {CFG["channel_id"]} not found')
+            return 'no_channel'
+        start, end = week_bounds(now, CFG['weekly_day'], CFG['weekly_time_utc'])
+        try:
+            sent, error = await self.send_week(channel, start, end)
+        except StatsApiUnavailable as e:
+            log(f'stats API unavailable, retrying next hour: {e}')
+            self._record(False, time.time() - started, f'stats API unavailable: {e}')
+            return 'unavailable'
+        if error is not None:
+            log(f'Discord refused the recap after {sent} message(s): {error}')
+            if sent:
+                save_state(self.state_path, end)  # part of it is out: never repeat it
+            self._record(False, time.time() - started, f'Discord: {error}')
+            return 'send_failed'
+        save_state(self.state_path, end)
+        self._record(True, time.time() - started)
+        log(f'posted the recap for the week ending {end}')
+        return 'posted'
 
     @tasks.loop(hours=1)
     async def recap_loop(self):
@@ -115,7 +148,7 @@ class recap(commands.Cog):
     async def _error(self, exc):
         log(f'recap_loop crashed: {exc!r}, restarting in 30s')
         traceback.print_exception(type(exc), exc, exc.__traceback__)
-        asyncio.get_running_loop().call_later(30, lambda: self.recap_loop.is_running() or self.recap_loop.start())
+        asyncio.get_running_loop().call_later(30, self._restart)
 
     @commands.hybrid_group(name='recap', invoke_without_command=True,
                            description='Weekly stats recap (admin only)',
@@ -130,7 +163,7 @@ class recap(commands.Cog):
     @commands.has_permissions(administrator=True)
     async def preview(self, ctx):
         await ctx.defer(ephemeral=True)
-        start, end = week_bounds(datetime.now(timezone.utc), CFG['weekly_day'], CFG['weekly_time_utc'])
+        start, end = last_finished_week(datetime.now(timezone.utc), CFG['weekly_day'])
         try:
             messages = await self.build(start, end)
         except StatsApiUnavailable:
@@ -140,25 +173,36 @@ class recap(commands.Cog):
             await ctx.send(embeds=embeds, ephemeral=True)
 
     @recap.command(name='post', description="Post last week's recap to the recap channel now (admin only)",
-                   help='`!!recap post` (Admin Only)')
+                   help='`!!recap post [force]` (Admin Only); force posts a week that was already posted')
+    @app_commands.describe(force='Post even if this week was already posted')
     @commands.has_permissions(administrator=True)
-    async def post(self, ctx):
+    async def post(self, ctx, force: bool = False):
         await ctx.defer(ephemeral=True)
-        now = datetime.now(timezone.utc)
-        start, end = week_bounds(now, CFG['weekly_day'], CFG['weekly_time_utc'])
-        channel = await self._channel()
-        if channel is None:
-            await ctx.send(embed=_reply(f'Recap channel `{CFG["channel_id"]}` not found.'))
-            return
+        await self.post_for(ctx, datetime.now(timezone.utc), force)
+
+    async def post_for(self, ctx, now, force):
+        start, end = last_finished_week(now, CFG['weekly_day'])
         async with self.lock:
+            state = load_state(self.state_path)
+            if not force and state['last_week_end'] is not None and state['last_week_end'] >= end:
+                await ctx.send(embed=_reply('That week was already posted. Use `force` to post it again.'))
+                return
+            channel = await self._channel()
+            if channel is None:
+                await ctx.send(embed=_reply(f'Recap channel `{CFG["channel_id"]}` not found.'))
+                return
             try:
-                await self.post_week(channel, start, end)
+                sent, error = await self.send_week(channel, start, end)
             except StatsApiUnavailable:
                 await ctx.send(embed=_reply('Stats are unavailable right now. Try again in a few minutes.'))
                 return
-            save_state(self.state_path, end)
+            if sent:
+                save_state(self.state_path, max(end, state['last_week_end'] or 0))
+            if error is not None:
+                await ctx.send(embed=_reply(f'Discord refused the recap after {sent} message(s): {error}'))
+                return
             self._record(True, 0)
-        await ctx.send(embed=_reply(f'Posted the recap to <#{channel.id}>.'))
+        await ctx.send(embed=_reply(f'Posted the recap to <#{CFG["channel_id"]}>.'))
 
 
 async def setup(bot):

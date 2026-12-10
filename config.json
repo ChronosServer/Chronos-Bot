@@ -126,7 +126,8 @@
         ],
         "top_n": 5,
         "feed_max": 8,
-        "rivalries": 3
+        "rivalries": 3,
+        "scope_labels": {"smp": "SMP", "cmps": "CMPs"}
     },
     "stats_tracking": {
         "db_path": "/opt/chronos/stats/chronos-stats.db",
