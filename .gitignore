@@ -131,8 +131,7 @@ dmypy.json
 # bolt map scanner state (bot writes it)
 boltmap_state.json
 
-# The owner's schematics are private world data (public repo): dev machine only
-tests/fixtures/*.litematic
-tests/fixtures/*.json.gz
+# Private, dev machine only (the repo is public): the owner's schematics (world data), the
+# test fixtures made from them, screenshots. See private/README.md.
+private/
 *.litematic
-temp_pics/

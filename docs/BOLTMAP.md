@@ -69,13 +69,16 @@ rail systems touching the network, left out).
   than `MIN_RUN` (5) are dropped, and corners sit where neighbouring lines cross. A junction
   sits where its arms' lines cross (the crossing most arms pass through); a station is slid
   onto its line (its detector/activator rails are on one lane, a few blocks off centre); a line
-  whose last few blocks bend at a crossing goes straight into the node instead.
+  whose last few blocks bend at a crossing goes straight into the node instead. A line that doesn't
+  run through its junction (it shifts sideways across the crossing) ends where it crosses a
+  junction line, instead of getting a connector piece to the marker.
 
 Tuning constants are at the top of `boltmap/analyze.py` and `boltmap/crawl.py`. Tests run the
 whole scanner on the owner's schematics (`bolt_network_example.litematic`, origin
-(-181, 86, -1862), and `bolt_network_example_2.json.gz` / `_3.json.gz`, origin (264, 124, -162),
-stored as only rails, pistons, chests and hoppers). They are world data, so they are
-git-ignored and kept on the dev machine only, never pushed; without them those tests skip.
+(-181, 86, -1862), and `bolt_network_example_2/_3/_4.json.gz`, origin (264, 124, -162),
+stored as only rails, pistons, chests and hoppers). They are world data: they live in the
+git-ignored `private/fixtures/` on the dev machine only, never pushed; without them those
+tests skip.
 `python -m pytest tests/test_boltmap_*.py` checks a change.
 
 ## The page (`ChronosServer.github.io/boltmap.html`)

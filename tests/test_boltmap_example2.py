@@ -111,3 +111,25 @@ def test_cart_loop_station_is_one_station():
     assert len(stations) == 1 and stations[0].connections == 1
     assert stations[0].pos[2] == -1305 and -1390 <= stations[0].pos[0] <= -1360
     assert all(s.start[2] == s.end[2] == -1305 for s in segments)   # straight in, no jog
+
+
+SHIFT = FIXTURES / "bolt_network_example_4.json.gz"
+
+
+def test_line_shifting_across_a_diagonal_has_no_connector():
+    # owner 2026-12-10: the E-W line runs at z 1510 west of the diagonal junction and at z 1518
+    # east of it; each part ends on the diagonal, no made-up 8-block "N" piece to the marker
+    with gzip.open(require(SHIFT), "rt", encoding="utf-8") as f:
+        doc = json.load(f)
+    src = DictSource({(x, y, z): (n, {}) for x, y, z, n in doc["blocks"]})
+    (x0, x1, z0, z1), = doc["regions"]
+    c = crawl(src, (-25, 92, 1424), HUB, 7500, 3_000_000)
+    clipped = {p for p in c.rails if min(p[0] - x0, x1 - p[0], p[2] - z0, z1 - p[2]) <= 1}
+    net = analyze(CrawlResult(rails=c.rails, clipped=clipped, foreign_rails=c.foreign_rails),
+                  src, HUB, 40)
+    segments, _ = build_segments(net)
+    assert not [s for s in segments if s.direction in ("N", "S")]
+    east = [s for s in segments if s.start[2] == s.end[2] == 1518]
+    assert len(east) == 1
+    end = min((east[0].start, east[0].end), key=lambda p: p[0])
+    assert end[0] + end[2] == -101 + 1510          # on the diagonal x + z = 1409

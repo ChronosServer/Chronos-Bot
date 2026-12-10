@@ -7,7 +7,7 @@ import pytest
 
 # The owner's schematics are world data: kept on the dev machine only (git-ignored, never
 # pushed; the repo is public). Tests that need one skip when it is missing.
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
+FIXTURES = Path(__file__).resolve().parent.parent / "private" / "fixtures"
 FIXTURE = FIXTURES / "bolt_network_example.litematic"
 
 

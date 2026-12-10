@@ -207,14 +207,14 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   rail systems may touch lanes (piston filter); lines never cross over/under without joining.
 - `boltmap/` is plain Python (no discord). `update.sh` treats `boltmap/` as bot code.
 - **The owner's schematics are private world data: never commit them** (the repo is public;
-  they were purged from history 2026-12-10). They live git-ignored in `tests/fixtures/` on the
-  dev machine only; the tests that need them skip without them (`boltmap_helpers.require`).
-  Tests run the whole scanner on them:
-  `bolt_network_example.litematic` (origin -181 86 -1862), and two stored as gzipped JSON of
-  only rails, pistons, chests and hoppers + region boxes (the test helper's litematic reader
-  is too slow for 5M blocks): `bolt_network_example_2.json.gz` (origin 264 124 -162: hub,
-  station loops at -470/-262 -165, line dropping W to y 67, stations at 947 -634 / 954 -502) and
-  `bolt_network_example_3.json.gz` (same origin: a station's cart-return loop).
+  they were purged from history 2026-12-10). Everything private lives in the git-ignored
+  `private/` folder on the dev machine (`private/README.md`): `schematics/` (the litematics),
+  `fixtures/` (what the tests read: `boltmap_helpers.FIXTURES`; the tests that need one skip
+  without it, `boltmap_helpers.require`). Fixtures: the first litematic
+  (origin -181 86 -1862) and `_2`/`_3`/`_4.json.gz` (origin 264 124 -162; gzipped JSON of only
+  rails, pistons, chests, hoppers + region boxes, the test litematic reader is too slow for
+  millions of blocks): hub + station loops + the line dropping to y 67; a station's cart loop;
+  a line shifting sideways across the diagonal junction at -101 1510.
 - Measured on the litematic, binding the tuning: lanes 6 apart on straights but ~14 on the
   wide diagonals (pair range 3..16); 99.1% of lane rails have a piston within 2; inside a
   station module the detector and activator rails are separate piston-less pieces (keep
@@ -222,6 +222,9 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
 - Drawing rules (owner, 2026-12-10, `boltmap/geometry.py`): clean turns, no small elbows. Each
   simplified piece snaps to one direction + offset, corners where neighbouring lines cross,
   runs < 5 blocks dropped; junctions at their arms' crossing; stations slid onto their line.
+  A line that doesn't run through its junction ends where it crosses a junction line that
+  does, on the part leaving the junction (`geometry._attach_point`; a line shifting 8 blocks
+  sideways across a diagonal had a made-up 8-block "N" piece to the marker).
   A short single-lane piece between two stations is part of a station (cart-return loop) and
   is dropped (`analyze._drop_station_machinery`; one such station showed as 4, owner: one).
 - The page (`ChronosServer.github.io/boltmap.html`) draws every segment one colour whatever its
@@ -234,7 +237,8 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   written before the JSON.
 - Status: deployed 2026-12-06 (first scan 16 s, 52,605 rails, 193 segments, 30 stations).
   Drawing fix deployed 2026-12-10: 86 segments, every station but one has one
-  line. Cart-loop station fix: pushed 2026-12-10, waiting for `update.sh` + `/boltscan`.
+  line. Cart-loop station + junction-shift fixes: pushed 2026-12-10, waiting for the server's
+  one-time history resync (`TEMP_INFO.md`) + `/boltscan`.
 
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from

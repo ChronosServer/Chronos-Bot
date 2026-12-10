@@ -349,13 +349,17 @@ def _place_nodes(net: Network, interiors, fits):
     """Move junctions to where their arms' lines cross and stations onto their line.
     fits[i]: the runs of line i (fitted without its node ends). Mutates net.nodes' pos."""
     arms: dict[int, list[_Run]] = {}
+    outward: dict[int, tuple[int, int]] = {}      # id(run) -> its direction away from the node
     for line, runs in zip(net.lines, fits):
         if not runs:
             continue
         if line.a is not None:
             arms.setdefault(line.a, []).append(runs[0])
+            outward[id(runs[0])] = VEC[runs[0].k]
         if line.b is not None:
             arms.setdefault(line.b, []).append(runs[-1])
+            v = VEC[runs[-1].k]
+            outward[id(runs[-1])] = (-v[0], -v[1])
     for nid, ends in arms.items():
         node = net.nodes[nid]
         if node.kind == "hub":
@@ -387,6 +391,28 @@ def _place_nodes(net: Network, interiors, fits):
                     best = (key, xz)
         if best is not None:
             node.pos = (int(best[1][0]), node.pos[1], int(best[1][1]))
+    return arms, outward
+
+
+def _attach_point(node, run, others, outward):
+    """Where a line ends at a junction: the junction itself when the line runs through it,
+    else where the line crosses one of the junction's lines that does (a line that shifts
+    sideways across a crossing: owner 2026-12-10, no made-up connector piece to the marker)."""
+    pos = node.pos
+    if node.kind != "junction" or run is None or _dist_to_line(run, pos) <= NODE_ON_LINE:
+        return pos
+    best = None
+    for r in others:
+        if r is run or r.fam == run.fam or _dist_to_line(r, pos) > NODE_ON_LINE:
+            continue
+        x, z = _meet(run.fam, run.c, r.fam, r.c)
+        away = math.hypot(x - pos[0], z - pos[2])
+        ox, oz = outward[id(r)]                    # only on the part of r that leaves the node
+        if (x - pos[0]) * ox + (z - pos[2]) * oz <= 0:
+            continue
+        if away <= NODE_TRIM and (best is None or away < best[0]):
+            best = (away, (int(round(x)), pos[1], int(round(z))))
+    return best[1] if best else pos
 
 
 def build_segments(net: Network) -> tuple[list[Segment], list[Branch]]:
@@ -402,16 +428,21 @@ def build_segments(net: Network) -> tuple[list[Segment], list[Branch]]:
     fits = [_prune(_fit(p), p[0], p[-1]) if len(p) >= 2 else [] for p in interiors]
     for runs in fits:
         _round_offsets(runs)
-    _place_nodes(net, interiors, fits)
+    arms, outward = _place_nodes(net, interiors, fits)
 
     straight = []
-    for line, pts in zip(net.lines, interiors):
-        a = net.nodes[line.a].pos if line.a is not None else None
-        b = net.nodes[line.b].pos if line.b is not None else None
+    for line, pts, runs in zip(net.lines, interiors, fits):
+        a = b = None
+        if line.a is not None:
+            a = _attach_point(net.nodes[line.a], runs[0] if runs else None, arms.get(line.a, []),
+                              outward)
+        if line.b is not None:
+            b = _attach_point(net.nodes[line.b], runs[-1] if runs else None, arms.get(line.b, []),
+                              outward)
         fa = tuple(map(float, a)) if a else None
         fb = tuple(map(float, b)) if b else None
         out, _ = _straight_line(pts, fa, fb, (fa, fb))
-        if a is not None and out[0] != a:          # hub, or a junction not on this line's axis
+        if a is not None and out[0] != a:          # hub, or a junction off this line's axis
             out = [a] + _eight_way(a, out[0])
         if b is not None and out[-1] != b:
             out = out + _eight_way(out[-1], b)
