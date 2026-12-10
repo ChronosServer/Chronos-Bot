@@ -237,8 +237,9 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   written before the JSON.
 - Status: deployed 2026-12-06 (first scan 16 s, 52,605 rails, 193 segments, 30 stations).
   Drawing fix deployed 2026-12-10: 86 segments, every station but one has one
-  line. Cart-loop station + junction-shift fixes: pushed 2026-12-10, waiting for the server's
-  one-time history resync (`TEMP_INFO.md`) + `/boltscan`.
+  line. Cart-loop station + junction-shift fixes: deployed + rescanned 2026-12-10 (server
+  reset onto the rewritten history, owner checked both spots). The shifted line at -109 1518
+  stays drawn as two offset halves (owner: keep it accurate, no straightening).
 
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from
