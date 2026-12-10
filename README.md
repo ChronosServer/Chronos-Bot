@@ -96,7 +96,8 @@ the Chronos guild only. `help` lists everything.
     - color | change a player's color on the SMP (scoreboard teams), or list the colors
     - execute | run a console command on a server via RCON
     - purge | delete the most recent messages in the channel
-    - recap | preview the weekly stats recap (only you see it) or post it now (`force` repeats a posted week)
+    - recap | show last week's stats recap only to you; `post` posts it to the recap channel now
+      (`force` repeats a week that was already posted)
     - reload | reload all command files and re-sync slash commands
     - restart | restart a server, optionally respawning its bots afterwards
     - setstatus | change the bot's status text
@@ -155,6 +156,6 @@ every message).
     * `/boltscan` + weekly scan of the SMP nether bolt network from region files: `boltmap.json` for the website's bolt map and a lines-only `boltmap.svg` + `boltmap.png`
 * Player cards + weekly recap
     * `/player`, `/compare`, `/link`, `/unlink`: stats cards and comparisons in Discord from the stats API, self-service account links for members (also in `members.json` for the website)
-    * Weekly stats recap to a channel every Monday, `/recap preview|post`
+    * Weekly stats recap to a channel every Monday, `/recap [post] [force]`; player lists, milestones, firsts, rivalries and the spotlight are SMP only (real players, bots filtered)
     * The bot never pings anyone
     * Linked Minecraft names refresh hourly; link health in `/sync_status`

@@ -1,5 +1,5 @@
 """The weekly stats recap: posted every week to `weekly_recap.channel_id`, plus
-/recap preview and /recap post (admin). The work is in Chronos-Library/recapLibrary.py.
+/recap [post] [force] (admin; no options = preview). The work is in Chronos-Library/recapLibrary.py.
 Design: docs/superpowers/specs/2026-12-10-weekly-recap-design.md"""
 import asyncio
 import json
@@ -150,19 +150,18 @@ class recap(commands.Cog):
         traceback.print_exception(type(exc), exc, exc.__traceback__)
         asyncio.get_running_loop().call_later(30, self._restart)
 
-    @commands.hybrid_group(name='recap', invoke_without_command=True,
-                           description='Weekly stats recap (admin only)',
-                           help='`!!recap preview` or `!!recap post` (Admin Only)')
+    @commands.hybrid_command(name='recap', description="Last week's stats recap: preview it, or post it (admin only)",
+                             help="`!!recap` shows last week's recap only to you; `!!recap True` posts it to the "
+                                  'recap channel, `!!recap True True` even if that week was already posted (Admin Only)')
+    @app_commands.describe(post="Post it to the recap channel instead of showing it only to you (default: off)",
+                           force='With post: post even if this week was already posted (default: off)')
     @app_commands.default_permissions(administrator=True)
     @commands.has_permissions(administrator=True)
-    async def recap(self, ctx):
-        await ctx.send(embed=_reply('Usage: `/recap preview` (only you see it) or `/recap post` (posts last week now)'))
-
-    @recap.command(name='preview', description="Show last week's recap, only to you (admin only)",
-                   help='`!!recap preview` (Admin Only)')
-    @commands.has_permissions(administrator=True)
-    async def preview(self, ctx):
+    async def recap(self, ctx, post: bool = False, force: bool = False):
         await ctx.defer(ephemeral=True)
+        if post:
+            await self.post_for(ctx, datetime.now(timezone.utc), force)
+            return
         start, end = last_finished_week(datetime.now(timezone.utc), CFG['weekly_day'])
         try:
             messages = await self.build(start, end)
@@ -172,20 +171,12 @@ class recap(commands.Cog):
         for embeds in messages:
             await ctx.send(embeds=embeds, ephemeral=True)
 
-    @recap.command(name='post', description="Post last week's recap to the recap channel now (admin only)",
-                   help='`!!recap post [force]` (Admin Only); force posts a week that was already posted')
-    @app_commands.describe(force='Post even if this week was already posted (default: off)')
-    @commands.has_permissions(administrator=True)
-    async def post(self, ctx, force: bool = False):
-        await ctx.defer(ephemeral=True)
-        await self.post_for(ctx, datetime.now(timezone.utc), force)
-
     async def post_for(self, ctx, now, force):
         start, end = last_finished_week(now, CFG['weekly_day'])
         async with self.lock:
             state = load_state(self.state_path)
             if not force and state['last_week_end'] is not None and state['last_week_end'] >= end:
-                await ctx.send(embed=_reply('That week was already posted. Use `force` to post it again.'))
+                await ctx.send(embed=_reply('That week was already posted. Set `force` to post it again.'))
                 return
             channel = await self._channel()
             if channel is None:

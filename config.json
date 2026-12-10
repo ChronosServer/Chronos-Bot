@@ -115,7 +115,8 @@
             "minecraft:custom|minecraft:deaths"
         ],
         "active_stat": "minecraft:custom|minecraft:play_time",
-        "active_scope": "all",
+        "active_scope": "smp",
+        "feed_scope": "smp",
         "digging_objective": "dig-all",
         "digging_scope": "smp",
         "gain_stats": [

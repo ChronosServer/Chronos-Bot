@@ -178,8 +178,12 @@ diggers (`dig-all`), biggest gains, milestones, firsts, rivalries, a spotlight f
 the stats API only (`Chronos-Library/recapLibrary.py`); an API error drops one section, the API
 down = retry next hour. State `recap_state.json` (git-ignored, last posted week end); **first
 start without it posts nothing** (baseline). A failed send never repeats a partly posted week,
-and `tick` never raises (an exception would restart the loop every 30 s). `/recap preview` /
-`/recap post [force]` (admin, last finished week; `post` refuses an already posted week).
+and `tick` never raises (an exception would restart the loop every 30 s). One admin command
+`/recap [post] [force]` (owner, 2026-12-10; no options = preview only to you; last finished
+week; `post` refuses an already posted week unless `force`). **Player lists, milestones,
+firsts, rivalries and the spotlight are SMP only** (`active_scope` / `feed_scope`, default
+`smp`; owner 2026-12-10: "most active" was all CMP bots, CMPs never filter bots); server
+totals keep `totals_scopes`.
 Listed in `/sync_status`.
 
 ## commands/syncCommand.py + membersExport.py
@@ -417,7 +421,7 @@ tables) → SQLite → `api/` (FastAPI, read-only) → nginx `/api/stats/*` → 
 | `deploy/` | systemd units (snapshot, timer, api) + nginx snippet; `update.sh` (git-pull updater, see Deploy) + `check_config.py` |
 | `bot/merge_players.py`, `api/merges.py`, `player_merges.json` | account merges (alt → main): the one-time fold, the parser, the owner's list |
 | `bot/history_fill.py` | the 0 rows a server's first live run implies (keys only in backups) |
-| `tests/` | pytest, 663 tests (stats, the bolt map scanner's `test_boltmap_*`, `/player` and the weekly recap `test_player_*` / `test_recap*`; the other Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
+| `tests/` | pytest, 669 tests (stats, the bolt map scanner's `test_boltmap_*`, `/player` and the weekly recap `test_player_*` / `test_recap*`; the other Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
 | `docs/STATS_PLAN.md` | agreed scope, hard rules, build order/status |
 | `docs/STATS_API.md` | the HTTP contract for the website (copy into the website repo) |
 | `docs/STATS_DATABASE.md` | operator guide: config, first setup, upgrade, health checks, backup, reset |

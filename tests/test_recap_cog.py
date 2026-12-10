@@ -171,3 +171,29 @@ def test_post_refuses_a_week_already_posted(cog):
     run(cog.post_for(ctx, now, force=True))
     assert len(cog.channel.sent) == 1
     assert load_state(cog.state_path) == {"last_week_end": WEEK_END}
+
+
+def test_one_recap_command_preview_by_default(cog):
+    """Owner: one /recap command. No options = preview (only you, nothing posted);
+    post=True posts; every option says its default."""
+    import discord
+    from discord.ext import commands
+
+    async def tree():
+        bot = commands.Bot(command_prefix="!!", intents=discord.Intents.default())
+        await bot.add_cog(type(cog)(bot))
+        return {c.name: c for c in bot.tree.get_commands()}
+
+    cmds = run(tree())
+    assert set(cmds) == {"recap"}
+    params = {p.name: p for p in cmds["recap"].parameters}
+    assert set(params) == {"post", "force"}
+    assert all("default" in p.description.lower() for p in params.values())
+
+    ctx = Ctx()
+    run(cog.recap.callback(cog, ctx))
+    assert ctx.sent and isinstance(ctx.sent[0], list)  # the recap's embeds, to the caller
+    assert cog.channel.sent == []
+    run(cog.recap.callback(cog, ctx, post=True))
+    assert len(cog.channel.sent) == 1
+    assert "Posted the recap" in ctx.sent[-1]["description"]

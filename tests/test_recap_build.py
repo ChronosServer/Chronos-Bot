@@ -218,3 +218,25 @@ def test_spotlight_custom_stats():
         "P has 3× more play time than the average player."
     assert spotlight_text({**base, "trigger": "rare", "detail": {"holders": 2}}) == \
         "Only 2 players have any play time. P has 10.0 h."
+
+
+def test_real_players_only_by_default():
+    """Owner: 'most active only had CMP bots'. CMPs never filter bots, so the player lists
+    (most active, biggest gains) and milestones, firsts, rivalries, spotlight read SMP,
+    where bots are filtered. Server totals keep their own scopes."""
+    seen = []
+
+    class Fake:
+        async def get(self, path, timeout_s=None, **params):
+            seen.append((path, params.get("scope"), params.get("scopes")))
+            if path == "/spotlight":
+                return {"trigger": None}
+            return {"rows": [], "series": {}, "next": None}
+
+    run(collect(Fake(), load_recap_config({}), START, END))
+    for path, scope, scopes in seen:
+        if path == "/totals":
+            assert scopes in ("smp", "cmps")
+        else:
+            assert scope == "smp", (path, scope)
+    assert {p for p, _, _ in seen} >= {"/leaderboard", "/milestones", "/firsts", "/rivalries", "/spotlight"}

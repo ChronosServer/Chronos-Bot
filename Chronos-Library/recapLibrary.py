@@ -21,7 +21,10 @@ DEFAULTS = {
         'minecraft:custom|minecraft:deaths',
     ],
     'active_stat': 'minecraft:custom|minecraft:play_time',
-    'active_scope': 'all',
+    # SMP: the only server that filters bots (CMPs never do, owner), so player lists stay real
+    'active_scope': 'smp',
+    # milestones, firsts, rivalries and the spotlight (owner, 2026-12-10: SMP only)
+    'feed_scope': 'smp',
     'digging_objective': 'dig-all',
     'digging_scope': 'smp',
     'gain_stats': [
@@ -70,7 +73,7 @@ def week_bounds(now, weekly_day, weekly_time_utc):
 
 def last_finished_week(now, weekly_day):
     """The latest full week (midnight to midnight UTC on `weekly_day`): what /recap
-    preview and /recap post mean, also before the day's posting time."""
+    and /recap post mean, also before the day's posting time."""
     return week_bounds(now, weekly_day, '00:00')
 
 
@@ -213,12 +216,12 @@ async def collect(api, cfg, start, end):
             gains.append((stat, top[0][0], top[0][1]))
     data['gains'] = gains
     data['milestones'], data['milestones_capped'] = await _section(
-        _feed(api, '/milestones', start, end, {}), ([], False))
+        _feed(api, '/milestones', start, end, {'scope': cfg['feed_scope']}), ([], False))
     data['firsts'], data['firsts_capped'] = await _section(
-        _feed(api, '/firsts', start, end, {'order': 'newest'}), ([], False))
-    riv = await _section(api.get('/rivalries', limit=cfg['rivalries']), {})
+        _feed(api, '/firsts', start, end, {'order': 'newest', 'scope': cfg['feed_scope']}), ([], False))
+    riv = await _section(api.get('/rivalries', scope=cfg['feed_scope'], limit=cfg['rivalries']), {})
     data['rivalries'] = riv.get('rows') or []
-    spot = await _section(api.get('/spotlight'), {})
+    spot = await _section(api.get('/spotlight', scope=cfg['feed_scope']), {})
     data['spotlight'] = spot if spot.get('trigger') else None
     return data
 

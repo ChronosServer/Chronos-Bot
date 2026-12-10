@@ -44,6 +44,8 @@ dropped; a week with nothing at all posts one "Quiet week" line.
 - Rivalries and the spotlight fact are read when posting (the API has no "as of" for them),
   so a late post shows them as of then; the rest is exactly the week.
 - A failed Discord send never repeats a partly posted week; any error keeps the hourly pace.
+- (Revised 2026-12-10, owner: one command `/recap [post] [force]`, no options = preview; player
+  lists, milestones, firsts, rivalries and the spotlight read SMP only, `feed_scope`.)
 - `/recap preview` / `/recap post` use the last finished week (also on Monday before 10:00);
   `post` refuses a week already posted unless `force`.
 - Known, not fixed: a server whose first tracked row falls inside the week counts its whole
