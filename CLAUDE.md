@@ -163,6 +163,16 @@ versa); nothing depends on being linked. Optional config block `player_command` 
 allowed_mentions=AllowedMentions.none())` in main.py. `/stats` is unchanged (owner).
 `tests/test_player_cog.py` drives the cog against the real API app.
 
+## Weekly recap (commands/recapCommand.py, 2026-12-10)
+Design: `docs/superpowers/specs/2026-12-10-weekly-recap-design.md`. Every Monday 10:00 UTC
+(`weekly_recap` config, optional, defaults in `recapLibrary.DEFAULTS`) the past week (Mon 00:00
+to Mon 00:00 UTC) goes to channel `1580528425033007144`: server totals, most active, top
+diggers (`dig-all`), biggest gains, milestones, firsts, rivalries, a spotlight fact. Built from
+the stats API only (`Chronos-Library/recapLibrary.py`); an API error drops one section, the API
+down = retry next hour. State `recap_state.json` (git-ignored, last posted week end); **first
+start without it posts nothing** (baseline). `/recap preview` / `/recap post` (admin). Listed
+in `/sync_status`.
+
 ## commands/syncCommand.py + membersExport.py
 Already hardened: every sync step isolated with its own timeout, atomic JSON writes
 (`write_json_atomic` → temp file + `os.replace`), loops auto-restart after a crash

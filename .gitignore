@@ -141,3 +141,6 @@ player_links.json
 
 # executing-plans scratch (ledger, briefs)
 .superpowers/
+
+# weekly recap state (last posted week)
+recap_state.json

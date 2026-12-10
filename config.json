@@ -103,6 +103,31 @@
         ],
         "timeout_s": 10
     },
+    "weekly_recap": {
+        "channel_id": "1580528425033007144",
+        "weekly_day": "monday",
+        "weekly_time_utc": "10:00",
+        "state_path": "recap_state.json",
+        "totals_scopes": ["smp", "cmps"],
+        "totals_stats": [
+            "minecraft:custom|minecraft:play_time",
+            "minecraft:custom|minecraft:mob_kills",
+            "minecraft:custom|minecraft:deaths"
+        ],
+        "active_stat": "minecraft:custom|minecraft:play_time",
+        "active_scope": "all",
+        "digging_objective": "dig-all",
+        "digging_scope": "smp",
+        "gain_stats": [
+            "minecraft:custom|minecraft:mob_kills",
+            "minecraft:custom|minecraft:aviate_one_cm",
+            "minecraft:custom|minecraft:walk_one_cm",
+            "minecraft:custom|minecraft:deaths"
+        ],
+        "top_n": 5,
+        "feed_max": 8,
+        "rivalries": 3
+    },
     "stats_tracking": {
         "db_path": "/opt/chronos/stats/chronos-stats.db",
         "excluded_servers": [
