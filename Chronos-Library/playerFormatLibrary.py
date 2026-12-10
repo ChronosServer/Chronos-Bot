@@ -175,6 +175,11 @@ def badge_summary(badges, badge_settings, server_order):
     return out
 
 
+def overtake_text(days):
+    """When a rival could pass: 'in ~4.2 days', or 'any moment now' when that rounds to 0.0."""
+    return 'any moment now' if days < 0.05 else f'in ~{days:.1f} days'
+
+
 def when_text(at, earliest_known, approximate):
     if earliest_known:
         return 'before tracking'
@@ -266,7 +271,7 @@ def player_card(p, badge_settings, head_url, page_url):
         rival_lines.append(f'{other} · {label} · {gap} {"behind you" if ahead else "ahead"}')
         if r.get('overtake_days') is not None:
             who = f'{other} could pass you' if ahead else 'you could pass them'
-            rival_lines.append(f'{who} in ~{r["overtake_days"]:.1f} days')
+            rival_lines.append(f'{who} {overtake_text(r["overtake_days"])}')
     _field(e, 'Rival', rival_lines)
     # Discord rejects an embed over 6000 chars in total: the description gives way
     room = min(DESCRIPTION_LIMIT, EMBED_LIMIT - len(e))

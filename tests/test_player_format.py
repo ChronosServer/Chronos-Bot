@@ -231,3 +231,12 @@ def test_badges_highest_tier_grouped_by_server():
     assert badge_summary(badges, BADGES, order) == [
         "Crafter III (SMP)", "Crafter I (CMP)", "Dominator (SMP)", "Champion (CMP, BUILDING)",
         "Pioneer (SMP)", "Veteran (SMP)", "Ten-Millionaire (SMP)", "Millionaire (CMP)"]
+
+
+def test_overtake_text():
+    """'could pass in ~0.0 days' read oddly (owner): under ~1 hour it's 'any moment now'."""
+    from playerFormatLibrary import overtake_text
+    assert overtake_text(0.0) == "any moment now"
+    assert overtake_text(0.04) == "any moment now"
+    assert overtake_text(0.1) == "in ~0.1 days"
+    assert overtake_text(4.2) == "in ~4.2 days"

@@ -122,7 +122,7 @@ def pack_messages(embeds):
 
 from statsApiLibrary import StatsApiError  # noqa: E402
 from playerFormatLibrary import (  # noqa: E402
-    FOOTER, display_name, escape_md, format_value, key_label, stat_label,
+    FOOTER, display_name, escape_md, format_value, key_label, overtake_text, stat_label,
 )
 
 
@@ -338,7 +338,7 @@ def recap_embeds(data, cfg, start, end):
             line = (f'{b} is {format_value(r["category"], r["key"], r["gap"])} behind {a} · '
                     f'{stat_label(r["category"], r["key"])}')
             if r.get('overtake_days') is not None:
-                line += f' · could pass in ~{r["overtake_days"]:.1f} days'
+                line += f' · could pass {overtake_text(r["overtake_days"])}'
             lines.append(line)
         sections.append(_embed('Rivalries to watch', lines))
     fact = spotlight_text(data.get('spotlight'))

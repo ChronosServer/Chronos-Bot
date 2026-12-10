@@ -240,3 +240,13 @@ def test_real_players_only_by_default():
         else:
             assert scope == "smp", (path, scope)
     assert {p for p, _, _ in seen} >= {"/leaderboard", "/milestones", "/firsts", "/rivalries", "/spotlight"}
+
+
+def test_rivalry_any_moment_now():
+    cfg = load_recap_config({})
+    riv = {"a": {"uuid": "a", "name": "A"}, "b": {"uuid": "b", "name": "B"},
+           "category": "minecraft:dropped", "key": "minecraft:oak_leaves", "gap": 3, "overtake_days": 0.0}
+    data = {"totals": {}, "active": [], "diggers": [], "gains": [], "milestones": [], "firsts": [],
+            "rivalries": [riv], "spotlight": None}
+    text = _section(recap_embeds(data, cfg, START, END), "Rivalries")["description"]
+    assert "could pass any moment now" in text and "0.0 days" not in text
