@@ -60,11 +60,28 @@ rail systems touching the network, left out).
   `connections` = lines meeting, 2 = a turn). Every line end is a station (the drop-in /
   slime-elevator kind), except ends at `max_radius`.
 - Lines become straight segments in 8 directions (`N` = -z). `vertical` = rises or drops at
-  least 8 blocks and at least 1 per 4 along.
+  least 8 blocks and at least 1 per 4 along (the page draws every type the same colour since
+  2026-12-10; only the tooltip names it).
+- Straightening (`boltmap/geometry.py`, owner 2026-12-10: clean turns, no small elbows): each
+  simplified piece is snapped to one direction and one offset (a whole line), pieces shorter
+  than `MIN_RUN` (5) are dropped, and corners sit where neighbouring lines cross. A junction
+  sits where its arms' lines cross (the crossing most arms pass through); a station is slid
+  onto its line (its detector/activator rails are on one lane, a few blocks off centre); a line
+  whose last few blocks bend at a crossing goes straight into the node instead.
 
 Tuning constants are at the top of `boltmap/analyze.py` and `boltmap/crawl.py`; tests run the
 whole scanner on `tests/fixtures/bolt_network_example.litematic` (the owner's schematic,
-origin (-181, 86, -1862)), so `python -m pytest tests/test_boltmap_*.py` checks a change.
+origin (-181, 86, -1862)) and on `tests/fixtures/bolt_network_example_2.json.gz` (the owner's
+second schematic, origin (264, 124, -162): the hub, station loops, a line dropping to y 67;
+stored as only the rails, pistons, chests and hoppers plus its region boxes, since the
+litematic reader is too slow for its 5M blocks), so `python -m pytest tests/test_boltmap_*.py`
+checks a change.
+
+## The page (`ChronosServer.github.io/boltmap.html`)
+Draws `segments` start to end in one colour whatever their `type` (owner, 2026-12-10; the
+tooltip names straight / diagonal / vertical; the legend has one "Bolt line" entry), with round
+line caps so corners join.
+Junctions and stations sit exactly on the line ends, so markers line up without any offset.
 
 ## Animating the SVG in DaVinci Resolve
 Paths are named `line-<index>-d<distance>`, where distance = blocks along the network from

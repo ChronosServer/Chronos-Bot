@@ -217,8 +217,20 @@ Operator guide: `docs/BOLTMAP.md`; design: `docs/superpowers/specs/2026-12-06-bo
   written before the JSON.
 - Status: deployed 2026-12-06. First live scan: 16 s, 52,605 rails, 26,321 blocks of line,
   36 junctions, 30 stations, 0 unreadable chunks; the litematic area matches. Open: 4 odd spots
-  for the owner to check in game (`TEMP_INFO.md`), and 97 of 193 segments are < 8 blocks
-  (elbows and same-direction pieces split by height changes).
+  for the owner to check in game (`TEMP_INFO.md`).
+- Drawing round (2026-12-10, owner's screenshots): straightening rewritten (snapped runs, corners
+  at line crossings, runs < 5 blocks dropped, junctions at their arms' crossing, stations slid
+  onto their line); live scan had 97 of 193 segments < 8 blocks and a 1-7 block jog into 27 of
+  30 stations. Site (`ChronosServer.github.io/boltmap.html`): one colour for every segment
+  type (vertical was dashed: its dash grew with zoom and looked like a gap), round line caps.
+  Second litematic (`bolt_network_example_2.litematic`, origin 264 124 -162; hub, station loops
+  at -470/-262 -165, line dropping W to -1361 -1305, stations at 947 -634 / 954 -502) is in
+  `tests/fixtures/bolt_network_example_2.json.gz` (only rails, pistons, chests, hoppers + region
+  boxes; the test helper's litematic reader is too slow for 5M blocks) and
+  `tests/test_boltmap_example2.py` (4 of 5 fail on the old drawing). Still open after the next
+  live scan: the live map had 4 stations at -1361..-1383 -1280..-1310 (outside the litematic,
+  x < -1375) and a single-lane loop round the 947 -634 station that the litematic doesn't
+  reproduce (world changed since 2026-12-06, or rails outside it).
 
 ## Stats subsystem (backend on `master` and live since 2026-11-25; website frontend next, in the website repo)
 Change-only SQLite storage: a history row is written ONLY when a value differs from
