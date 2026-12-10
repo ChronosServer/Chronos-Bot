@@ -18,8 +18,8 @@ from discord.ext import commands
 sys.path.append('./Chronos-Library/')
 from statsApiLibrary import StatsApi, StatsApiError, StatsApiUnavailable, load_player_config
 from playerLinkLibrary import LinkStore, LinkTaken
-from playerFormatLibrary import (FOOTER, compare_embed, display_name, parse_stat_arg,
-                                 player_card, stat_label)
+from playerFormatLibrary import (DESCRIPTION_LIMIT, FOOTER, compare_embed, display_name,
+                                 parse_stat_arg, player_card, stat_label)
 
 with open('config.json') as f:
     data = json.load(f)
@@ -30,9 +30,12 @@ MEMBER_ROLES = {int(data['bot']['member_role']), int(data['bot']['trial_member_r
 
 UNAVAILABLE = 'Stats are unavailable right now. Try again in a few minutes.'
 NOT_FOUND = 'Player not found.'
+AUTOCOMPLETE_TIMEOUT_S = 2.5  # Discord drops an autocomplete answer after ~3 s
 
 
 def _reply(text):
+    if len(text) > DESCRIPTION_LIMIT:
+        text = text[:DESCRIPTION_LIMIT - 1] + '…'
     return discord.Embed(description=text).set_footer(text=FOOTER)
 
 
@@ -48,6 +51,14 @@ def _choices(pairs, limit=25):
         if len(out) >= limit:
             break
     return out
+
+
+def _error_text(e):
+    if e.status == 404:
+        return NOT_FOUND
+    if e.status == 422:  # FastAPI's validation detail is a list repr, not for people
+        return 'Invalid input.'
+    return e.message
 
 
 class player(commands.Cog):
@@ -69,7 +80,19 @@ class player(commands.Cog):
             print(f'[player] stats API unavailable: {e}')
             await ctx.send(embed=_reply(UNAVAILABLE))
         except StatsApiError as e:
-            await ctx.send(embed=_reply(NOT_FOUND if e.status == 404 else f'{e.message}'))
+            await ctx.send(embed=_reply(_error_text(e)))
+        return None
+
+    async def _missing_player(self, names):
+        """The first of `names` the API doesn't know (after a /compare 404), else None."""
+        for name in names:
+            try:
+                await self.api.get(f'/player/{quote(name, safe="")}', include_bots=True)
+            except StatsApiError as e:
+                if e.status == 404:
+                    return name
+            except StatsApiUnavailable:
+                return None
         return None
 
     def _head_url(self, uuid):
@@ -171,9 +194,16 @@ class player(commands.Cog):
                 if time_range in presets:
                     requested_from = int(time.time()) - int(presets[time_range])
 
-        c = await self._call(ctx, self.api.get('/compare', uuids=names, keys=keys, scope=scope,
-                                               range=time_range, include_bots=include_bots))
-        if c is None:
+        try:
+            c = await self.api.get('/compare', uuids=names, keys=keys, scope=scope,
+                                   range=time_range, include_bots=include_bots)
+        except StatsApiError as e:
+            missing = await self._missing_player(names) if e.status == 404 else None
+            await ctx.send(embed=_reply(f'Player `{missing}` not found.' if missing else _error_text(e)))
+            return
+        except StatsApiUnavailable as e:
+            print(f'[player] stats API unavailable: {e}')
+            await ctx.send(embed=_reply(UNAVAILABLE))
             return
         embed = compare_embed(c, keys, time_range, requested_from)
         bots = [display_name(pl.get('name'), pl['uuid']) for pl in c.get('players') or [] if pl.get('is_bot')]
@@ -226,7 +256,8 @@ class player(commands.Cog):
         if not current.strip():
             return []
         try:
-            res = await self.api.get('/search', q=current, limit=25, include_bots=True)
+            res = await self.api.get('/search', timeout_s=AUTOCOMPLETE_TIMEOUT_S, q=current, limit=25,
+                                      include_bots=True)
         except Exception:
             return []
         return _choices((display_name(p.get('name'), p['uuid']), p.get('name') or p['uuid'])
@@ -255,7 +286,7 @@ class player(commands.Cog):
         if not current.strip():
             return []
         try:
-            res = await self.api.get('/search', q=current, limit=25)
+            res = await self.api.get('/search', timeout_s=AUTOCOMPLETE_TIMEOUT_S, q=current, limit=25)
         except Exception:
             return []
         pairs = [(stat_label(s['category'], s['key']), f'{s["category"]}|{s["key"]}')
@@ -269,7 +300,7 @@ class player(commands.Cog):
     @compare.autocomplete('scope')
     async def scope_autocomplete(self, interaction: discord.Interaction, current: str):
         try:
-            scopes = (await self.api.meta()).get('scopes') or []
+            scopes = (await self.api.meta(timeout_s=AUTOCOMPLETE_TIMEOUT_S)).get('scopes') or []
         except Exception:
             return []
         return _choices((s, s) for s in scopes if current.lower() in s.lower())
@@ -277,7 +308,7 @@ class player(commands.Cog):
     @compare.autocomplete('time_range')
     async def range_autocomplete(self, interaction: discord.Interaction, current: str):
         try:
-            presets = list(((await self.api.meta()).get('settings') or {}).get('range_presets') or {})
+            presets = list(((await self.api.meta(timeout_s=AUTOCOMPLETE_TIMEOUT_S)).get('settings') or {}).get('range_presets') or {})
         except Exception:
             return []
         return _choices((r, r) for r in presets + ['all'] if current.lower() in r.lower())

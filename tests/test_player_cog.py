@@ -216,3 +216,29 @@ def test_unlink_text_form_typo_is_an_error_not_your_own_link(cog):
     param = cog.unlink.clean_params["user"]
     with pytest.raises(commands.BadArgument):
         run(cog.unlink.transform(ctx, param, None))
+
+
+def _raise(status, message):
+    async def get(path, **params):
+        raise StatsApiError(status, message)
+    return get
+
+
+def test_long_api_error_is_clipped(cog):
+    cog.api.get = _raise(400, "bad " * 2000)
+    ctx = Ctx()
+    run(cog.info.callback(cog, ctx, "Alice"))
+    assert len(ctx.last["description"]) <= 4096
+
+
+def test_422_is_a_plain_message(cog):
+    cog.api.get = _raise(422, "[{'loc': ['query', 'x'], 'msg': 'junk'}]")
+    ctx = Ctx()
+    run(cog.info.callback(cog, ctx, "Alice"))
+    assert ctx.last["description"] == "Invalid input."
+
+
+def test_compare_names_the_missing_player(cog):
+    ctx = Ctx()
+    run(cog.compare.callback(cog, ctx, "Alice", "nobody_here"))
+    assert ctx.last["description"] == "Player `nobody_here` not found."

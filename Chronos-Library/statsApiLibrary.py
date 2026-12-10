@@ -71,25 +71,32 @@ class StatsApi:
             self._session = aiohttp.ClientSession(timeout=self.timeout)
         return self._session
 
-    async def get(self, path, **params):
+    async def get(self, path, timeout_s=None, **params):
+        """GET <base_url><path>?params -> the JSON object. `timeout_s` overrides the
+        default for this call (autocomplete: Discord drops answers after ~3 s)."""
         session = await self._get_session()
         url = self.base_url + path
+        # only pass `timeout` when overriding: timeout=None means "no timeout" to aiohttp
+        extra = {'timeout': aiohttp.ClientTimeout(total=timeout_s)} if timeout_s is not None else {}
         try:
-            async with session.get(url, params=_encode(params)) as resp:
+            async with session.get(url, params=_encode(params), **extra) as resp:
                 try:
                     body = await resp.json(content_type=None)
                 except ValueError as e:
                     raise StatsApiUnavailable(f'{url}: not JSON (HTTP {resp.status})') from e
                 if resp.status >= 400:
                     raise StatsApiError(resp.status, _error_message(body, resp.status))
+                if not isinstance(body, dict):
+                    # every endpoint answers an object; anything else is a broken reply
+                    raise StatsApiUnavailable(f'{url}: unexpected body (HTTP {resp.status})')
                 return body
         except (aiohttp.ClientError, TimeoutError) as e:
             raise StatsApiUnavailable(f'{url}: {type(e).__name__}: {e}') from e
 
-    async def meta(self):
+    async def meta(self, timeout_s=None):
         now = time.monotonic()
         if self._meta is None or now - self._meta_at > META_TTL_S:
-            self._meta = await self.get('/meta')
+            self._meta = await self.get('/meta', timeout_s=timeout_s)
             self._meta_at = now
         return self._meta
 

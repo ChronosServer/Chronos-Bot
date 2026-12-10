@@ -128,7 +128,7 @@ def _embed(title, description=None):
 
 def _field(embed, name, lines, inline=False):
     value = '\n'.join(lines) if lines else EMPTY
-    embed.add_field(name=name, value=_clip(value, FIELD_LIMIT), inline=inline)
+    embed.add_field(name=_clip(name, 256), value=_clip(value, FIELD_LIMIT), inline=inline)
 
 
 def _best_ranks(p, n=5):
@@ -145,6 +145,18 @@ def _dated_first(rows):
     return sorted(rows, key=lambda r: (r.get('earliest_known', 0), -(r.get('at') or 0)))
 
 
+EMBED_LIMIT = 6000
+
+
+def _card_description(lines, link, limit):
+    """The lines clipped to `limit`, the website link kept whole at the end."""
+    text = '\n'.join(lines)
+    if not link:
+        return _clip(text, limit) if text else None
+    text = _clip(text, max(limit - len(link) - 1, 0)) if text else ''
+    return f'{text}\n{link}' if text else link
+
+
 def player_card(p, badge_settings, head_url, page_url):
     title = display_name(p.get('name'), p['uuid'])
     if p.get('is_bot'):
@@ -155,12 +167,7 @@ def player_card(p, badge_settings, head_url, page_url):
     if p.get('servers'):
         lines.append(' · '.join(s.upper() for s in p['servers']))
     link = f'[View on chronosmc.com]({page_url})' if page_url else None
-    description = '\n'.join(lines)
-    if link:
-        # the link must survive the clip, so it gets its room first
-        description = _clip(description, DESCRIPTION_LIMIT - len(link) - 1)
-        description = f'{description}\n{link}' if description else link
-    e = _embed(title, description or None)
+    e = _embed(title)
     if head_url:
         e.set_thumbnail(url=head_url)
 
@@ -199,6 +206,9 @@ def player_card(p, badge_settings, head_url, page_url):
             who = f'{other} could pass you' if ahead else 'you could pass them'
             rival_lines.append(f'{who} in ~{r["overtake_days"]:.1f} days')
     _field(e, 'Rival', rival_lines)
+    # Discord rejects an embed over 6000 chars in total: the description gives way
+    room = min(DESCRIPTION_LIMIT, EMBED_LIMIT - len(e))
+    e.description = _card_description(lines, link, room)
     return e
 
 
@@ -220,5 +230,7 @@ def compare_embed(c, keys, range_name, requested_from):
         for pl, v in zip(players, nums):
             line = f'{display_name(pl.get("name"), pl["uuid"])}: {format_value(category, key, v)}'
             lines.append(f'**{line}**' if v == best and any(nums) else line)
+        if not range_name and players and not any(nums):
+            lines.append('_nobody has this: check the spelling_')
         _field(e, stat_label(category, key), lines)
     return e

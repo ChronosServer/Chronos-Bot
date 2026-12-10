@@ -160,3 +160,36 @@ def test_compare_range_title_and_since():
     assert d["title"] == "Compare · gain over 1w"
     assert "since <t:500:d>" in d["description"]
     assert d["fields"][0]["value"].splitlines() == ["A: 0", "B: 0"]
+
+
+def test_compare_clips_long_stat_names():
+    key = "minecraft:mined|minecraft:" + "x" * 600
+    c = {"players": [{"uuid": "a", "name": "A"}, {"uuid": "b", "name": "B"}], "values": {}}
+    d = compare_embed(c, [key], None, None).to_dict()
+    assert len(d["fields"][0]["name"]) <= 256
+
+
+def test_compare_all_zero_totals_hint_spelling():
+    c = {"players": [{"uuid": "a", "name": "A"}, {"uuid": "b", "name": "B"}], "values": {}}
+    f = compare_embed(c, ["minecraft:mined|minecraft:stoen"], None, None).to_dict()["fields"][0]
+    assert "nobody has this" in f["value"]
+    # a gain of 0 over a range is normal, no hint there
+    f = compare_embed(c, ["minecraft:mined|minecraft:stoen"], "1w", 0).to_dict()["fields"][0]
+    assert "nobody has this" not in f["value"]
+
+
+def test_card_total_under_6000():
+    p = _player(aka=[f"n{i:04d}" for i in range(2000)],
+                stats=[{"category": "minecraft:mined", "key": "minecraft:" + "s" * 300, "value": 1,
+                        "rank": 1, "of": 2}] * 5,
+                badges=[{"badge_key": "veteran", "server_key": f"s{i}", "awarded_at": 1} for i in range(300)],
+                milestones=[{"at": 1, "server_key": "smp", "category": "minecraft:mined",
+                             "stat_key": "minecraft:" + "m" * 300, "threshold": 1,
+                             "earliest_known": 0, "approximate": 0}] * 5,
+                firsts=[{"at": 1, "server_key": "smp", "category": "minecraft:mined",
+                         "stat_key": "minecraft:" + "f" * 400, "earliest_known": 0, "approximate": 0}] * 3,
+                rivals=[{"category": "minecraft:mined", "stat_key": "minecraft:" + "r" * 900, "uuid_a": "x",
+                         "other_name": "R", "gap": 1, "overtake_days": None}])
+    e = player_card(p, BADGES, None, "https://site/p")
+    assert len(e) <= 6000
+    assert e.to_dict()["description"].endswith("(https://site/p)")

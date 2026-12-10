@@ -127,3 +127,57 @@ def test_load_player_config_defaults_and_override():
     assert cfg["timeout_s"] == 3
     assert cfg["site_url"] == "https://www.chronosmc.com"
     assert cfg["compare_default_stats"][0] == "minecraft:custom|minecraft:play_time"
+
+
+def test_per_call_timeout_override():
+    """Autocomplete passes a short timeout: Discord drops answers after ~3 s."""
+    async def slow(request):
+        await asyncio.sleep(2)
+        return web.json_response({})
+
+    async def main():
+        runner, base = await _serve({"/api/stats/slow": slow})
+        api = StatsApi(base, 30)
+        try:
+            await api.get("/slow", timeout_s=0.3)
+        finally:
+            await api.close()
+            await runner.cleanup()
+
+    with pytest.raises(StatsApiUnavailable):
+        _run(main())
+
+
+def test_empty_body_is_unavailable():
+    async def empty(request):
+        return web.Response(status=200, body=b"")
+
+    async def main():
+        runner, base = await _serve({"/api/stats/empty": empty})
+        api = StatsApi(base, 5)
+        try:
+            await api.get("/empty")
+        finally:
+            await api.close()
+            await runner.cleanup()
+
+    with pytest.raises(StatsApiUnavailable):
+        _run(main())
+
+
+def test_default_timeout_still_applies():
+    async def slow(request):
+        await asyncio.sleep(2)
+        return web.json_response({})
+
+    async def main():
+        runner, base = await _serve({"/api/stats/slow": slow})
+        api = StatsApi(base, 0.3)
+        try:
+            await api.get("/slow")
+        finally:
+            await api.close()
+            await runner.cleanup()
+
+    with pytest.raises(StatsApiUnavailable):
+        _run(main())
