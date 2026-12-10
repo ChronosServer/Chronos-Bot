@@ -107,23 +107,26 @@ the Chronos guild only. `help` lists everything.
     - webserver | upload, delete or list files on the website file server
     - whitelist | add, remove or list whitelisted players (single name or a .txt file)
 * Members only (member, trial member or inactive member role from `config.json`)
-    - player link | link your Minecraft account to your Discord account (for `player me`)
+    - link | link your Minecraft account to your Discord account: `player` with no name then
+      shows your card, and the website's member list links you to your stats page
     - region | download a region file and its entities file from a server
     - setdisplay | show a scoreboard in the SMP sidebar
     - structure | download, upload or list structure (.nbt) files on a server
 * Public
     - calc | evaluate a math expression
+    - compare | up to 6 players side by side (default: play time, deaths, mob kills, distance
+      walked, jumps; or pick up to 5 stats), as totals or the gain over a time range
     - hardware | CPU, RAM, swap, disk and network usage of the host
     - help | list commands
     - online | which players are online on each server
     - ping | bot latency
-    - player | `info <name>`: a player's stats card (ranks, badges, milestones, firsts, rival);
-      `me`: your own card (needs `player link`); `compare <p1> <p2> ...`: up to 6 players side
-      by side, optionally over a time range; `unlink`: remove your link (admins: anyone's)
+    - player | a player's stats card: best ranks, badges, milestones, firsts and closest rival;
+      no name = your own (needs `link`)
     - stats | leaderboards from player stats and scoreboards
     - status | which servers are online, and whether Main Storage is running
     - storage | count an item in Main/Dig Storage, or show the 10 most stored items
     - tps | each server's average TPS over the last 300 seconds
+    - unlink | remove your Minecraft link (admins can remove anyone's)
     - worldsize | size on disk of every world, the SMP recordings and the webserver
 
 Background jobs (no command needed): server status to the website every 5 minutes,
@@ -132,9 +135,11 @@ scan every week (Sunday 04:00 UTC, see `docs/BOLTMAP.md`), a weekly stats recap 
 recap channel (Monday 10:00 UTC, `weekly_recap` in `config.json`), and crash report alerts
 posted to the crash log channel as soon as a server writes one.
 
-`player` and the weekly recap read the stats API (`player_command.api_url`, default
-`http://127.0.0.1:8765/api/stats`), so they need `chronos-stats-api.service` running. The
-bot never pings anyone (`allowed_mentions` is off for every message).
+`player`, `compare` and the weekly recap read the stats API (`player_command.api_url`, default
+`http://127.0.0.1:8765/api/stats`), so they need `chronos-stats-api.service` running. Every
+option shows its default in Discord. Links are kept in `player_links.json` (not in git) and
+exported with the member list. The bot never pings anyone (`allowed_mentions` is off for
+every message).
 
 ## Version History
 * 1.0
@@ -145,6 +150,6 @@ bot never pings anyone (`allowed_mentions` is off for every message).
 * Bolt map scanner
     * `/boltscan` + weekly scan of the SMP nether bolt network from region files: `boltmap.json` for the website's bolt map and a lines-only `boltmap.svg` + `boltmap.png`
 * Player cards + weekly recap
-    * `/player info|me|compare|link|unlink`: stats cards and comparisons in Discord from the stats API, self-service account links for members
+    * `/player`, `/compare`, `/link`, `/unlink`: stats cards and comparisons in Discord from the stats API, self-service account links for members (also in `members.json` for the website)
     * Weekly stats recap to a channel every Monday, `/recap preview|post`
     * The bot never pings anyone

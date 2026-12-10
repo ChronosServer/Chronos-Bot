@@ -174,7 +174,7 @@ class recap(commands.Cog):
 
     @recap.command(name='post', description="Post last week's recap to the recap channel now (admin only)",
                    help='`!!recap post [force]` (Admin Only); force posts a week that was already posted')
-    @app_commands.describe(force='Post even if this week was already posted')
+    @app_commands.describe(force='Post even if this week was already posted (default: off)')
     @commands.has_permissions(administrator=True)
     async def post(self, ctx, force: bool = False):
         await ctx.defer(ephemeral=True)

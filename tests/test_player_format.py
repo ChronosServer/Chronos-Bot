@@ -210,3 +210,24 @@ def test_names_are_markdown_escaped():
     assert d["title"] == "Top_dog_"  # titles are shown as typed
     assert r"also known as old\_name\_" in d["description"]
     assert _fields(player_card(p, BADGES, None, None))["Rival"].startswith(r"Riv\_al\_")
+
+
+def test_distance_labels():
+    assert stat_label("minecraft:custom", "minecraft:walk_one_cm") == "Distance walked"
+    assert stat_label("minecraft:custom", "minecraft:aviate_one_cm") == "Distance by elytra"
+    assert stat_label("minecraft:custom", "minecraft:strider_one_cm") == "Distance by strider"
+    assert stat_label("minecraft:custom", "minecraft:jump") == "Jump"
+
+
+def test_badges_highest_tier_grouped_by_server():
+    from playerFormatLibrary import badge_summary
+    b = lambda key, server: {"badge_key": key, "server_key": server, "awarded_at": 1}
+    badges = [b("cat:minecraft:crafted:1", "cmp"), b("cat:minecraft:crafted:1", "smp"),
+              b("cat:minecraft:crafted:2", "smp"), b("cat:minecraft:crafted:3", "smp"),
+              b("top1:1", "smp"), b("top1:10", "smp"), b("top1:1", "cmp"), b("top1:1", "building"),
+              b("firsts:1", "smp"), b("firsts:10", "smp"), b("veteran", "smp"),
+              b("milestone:1000000", "cmp"), b("milestone:1000000", "smp"), b("milestone:10000000", "smp")]
+    order = ["smp", "cmp", "building"]
+    assert badge_summary(badges, BADGES, order) == [
+        "Crafter III (SMP)", "Crafter I (CMP)", "Dominator (SMP)", "Champion (CMP, BUILDING)",
+        "Pioneer (SMP)", "Veteran (SMP)", "Ten-Millionaire (SMP)", "Millionaire (CMP)"]

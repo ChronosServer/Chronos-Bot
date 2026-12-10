@@ -274,3 +274,20 @@ def test_player_rivals_reapply_bot_rule_to_other(env):
 def test_compare_total_mode_with_to_only(env):
     j = env.get(C + f"uuids={U1},{U2}&keys={STONE}&scope=smp&to=1000300").json()
     assert j["values"][STONE] == {U1: 5, U2: 20}
+
+
+def test_player_milestones_dated_before_earliest_known(env):
+    """Seeding stamps 'already had' milestones with the first live run, which is newer than
+    real (or backup-dated) crossings: those must still come first in the capped list."""
+    for i in range(3):
+        sql(env.world, "INSERT INTO milestones (at, server_key, uuid, rule_key, category, stat_key, "
+                       "threshold, value_at, earliest_known, approximate) VALUES (?,?,?,?,?,?,?,?,1,0)",
+            (2_000_000 + i, "smp", U1, "cat:minecraft:mined", "minecraft:mined",
+             f"minecraft:seeded{i}", 1000, 1000))
+    sql(env.world, "INSERT INTO milestones (at, server_key, uuid, rule_key, category, stat_key, "
+                   "threshold, value_at, earliest_known, approximate) VALUES (?,?,?,?,?,?,?,?,0,1)",
+        (500_000, "smp", U1, "cat:minecraft:mined", "minecraft:mined", "minecraft:dated", 1000, 1000))
+    ms = env.get(P + U1).json()["milestones"]
+    flags = [m["earliest_known"] for m in ms]
+    assert flags == sorted(flags), "dated milestones first, then the earliest_known ones"
+    assert ms[0]["stat_key"] == "minecraft:dated"

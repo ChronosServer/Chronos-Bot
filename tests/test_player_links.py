@@ -1,4 +1,4 @@
-"""playerLinkLibrary: Discord user -> Minecraft account links for /player me."""
+"""playerLinkLibrary: Discord user -> Minecraft account links (/link, /player with no name)."""
 import json
 import sys
 from pathlib import Path
@@ -63,3 +63,13 @@ def test_corrupt_file_raises(tmp_path):
     with pytest.raises(json.JSONDecodeError):
         LinkStore(str(path)).get(1)
     assert path.read_text() == "{not json"
+
+
+def test_all_for_the_members_export(tmp_path):
+    """members.json gets each linked member's account: {'uuid', 'name'}; unlinked = None."""
+    store = LinkStore(str(tmp_path / "links.json"))
+    assert store.all() == {}
+    store.link(5, U1, "Chezloc")
+    links = store.all()
+    assert LinkStore.minecraft(links, 5) == {"uuid": U1, "name": "Chezloc"}
+    assert LinkStore.minecraft(links, 6) is None

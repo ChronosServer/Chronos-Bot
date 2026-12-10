@@ -6,8 +6,13 @@ import json
 import os
 import time
 import asyncio
+import sys
 import traceback
 from datetime import datetime
+
+sys.path.append('./Chronos-Library/')
+from playerLinkLibrary import LinkStore
+from statsApiLibrary import load_player_config
 
 with open('config.json') as f:
     data = json.load(f)
@@ -16,6 +21,7 @@ ROLE_MEMBER = int(data['bot']['member_role'])
 ROLE_TRIAL = int(data['bot']['trial_member_role'])
 ROLE_INACTIVE = int(data['bot']['inactive_member_role'])
 DATA_DIR = os.path.join(data['server']['website_path'], 'data')
+LINKS = LinkStore(load_player_config(data)['links_path'])
 
 EXPORT_EVERY_HOURS = 1
 EXPORT_TIMEOUT = 180
@@ -105,6 +111,13 @@ class membersExport(commands.Cog):
         if len(guild.members) < 2:
             raise RuntimeError(f"only {len(guild.members)} member visible, the Members intent is probably not being delivered; keeping the old file")
 
+        try:
+            links = LINKS.all()
+        except (OSError, ValueError) as e:
+            # a broken links file must not stop the member list: export without accounts
+            log(f"player links unreadable, exporting without Minecraft accounts: {e!r}")
+            links = {}
+
         members, trial, inactive = [], [], []
         for member in guild.members:
             role_ids = {r.id for r in member.roles}
@@ -118,7 +131,10 @@ class membersExport(commands.Cog):
                      'username': member.name,
                      'global_name': member.global_name,
                      'name': member.global_name or member.name,
-                     'avatar': str((member.avatar or member.default_avatar).url)}
+                     'avatar': str((member.avatar or member.default_avatar).url),
+                     # the Minecraft account they linked with /link ({'uuid', 'name'}), else
+                     # None; the website links the member to /stats/player/?p=<uuid>
+                     'minecraft': LinkStore.minecraft(links, member.id)}
             if ROLE_INACTIVE in role_ids:
                 inactive.append(entry)
             elif ROLE_MEMBER in role_ids:

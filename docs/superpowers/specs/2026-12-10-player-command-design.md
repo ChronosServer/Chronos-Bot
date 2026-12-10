@@ -46,3 +46,14 @@ names; caching of autocomplete results.
 
 ## Next
 The weekly recap (channel `1580528425033007144`) gets its own design.
+
+## Revision (2026-12-10, owner, after first use)
+- Layout changed to `/player [name]` (no name = your linked account; replaces `info` and
+  `me`), `/compare`, `/link`, `/unlink`. Discord can't give one slash command both its own
+  options and subcommands, so these are separate commands.
+- Every optional option states its default in its description.
+- The card shows the highest badge tier per family and server, with servers grouped.
+- `members.json` carries each member's linked account (`minecraft: {uuid, name}` or null), so
+  the website's member list can link to the player page.
+- API: `/player` lists dated milestones before the "before tracking" ones (the card showed
+  none: seeded rows, stamped with the first live run, filled the 50).

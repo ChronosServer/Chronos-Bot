@@ -182,7 +182,10 @@ def player(ident: str, request: Request, conn=Depends(db.get_db),
     milestones = [dict(zip(mcols, r)) for r in conn.execute(
         f"SELECT {', '.join(mcols)} FROM milestones WHERE uuid=? AND server_key IN ({marks}) "
         f"AND {achievement_not_mirror_sql('milestones')}{tracked_sql('milestones', 'category')} "
-        f"ORDER BY at DESC, id DESC LIMIT ?",
+        # dated (incl. approximate) first, newest first, then the "already had" ones: seeding
+        # stamps those with the first live run, newer than any backup-dated crossing, so by
+        # `at` alone they filled the whole capped list (as in the /milestones feed)
+        f"ORDER BY earliest_known, at DESC, id DESC LIMIT ?",
         [*sp, api_settings().api.player_milestones_limit])]
     fcols = ("at", "server_key", "category", "stat_key", "earliest_known", "approximate")
     firsts = [dict(zip(fcols, r)) for r in conn.execute(

@@ -1,4 +1,4 @@
-"""Discord user -> Minecraft account links (/player link, /player me).
+"""Discord user -> Minecraft account links (/link, /unlink; /player with no name).
 
 File shape: {"<discord id>": {"uuid": str, "name": str|None, "linked_at": unix int}}.
 One account per Discord user and one Discord user per account. The file is read on
@@ -35,6 +35,16 @@ class LinkStore:
 
     def get(self, discord_id):
         return self._load().get(str(discord_id))
+
+    def all(self):
+        """Every link, {discord id: entry} (one read, for the members export)."""
+        return self._load()
+
+    @staticmethod
+    def minecraft(links, discord_id):
+        """members.json's `minecraft` value for a member: {'uuid', 'name'} or None."""
+        entry = links.get(str(discord_id))
+        return {'uuid': entry['uuid'], 'name': entry.get('name')} if entry else None
 
     def link(self, discord_id, uuid, name):
         discord_id = str(discord_id)

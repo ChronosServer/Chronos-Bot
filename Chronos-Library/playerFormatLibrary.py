@@ -51,10 +51,24 @@ def escape_md(text):
     return re.sub(r'([*_~`|>\\])', lambda m: '\\' + m.group(1), text)
 
 
+# minecraft:custom *_one_cm keys (centimetres) -> readable distance names
+DISTANCE_LABELS = {
+    'walk': 'Distance walked', 'sprint': 'Distance sprinted', 'crouch': 'Distance crouched',
+    'swim': 'Distance swum', 'fly': 'Distance flown', 'aviate': 'Distance by elytra',
+    'climb': 'Distance climbed', 'fall': 'Distance fallen', 'walk_on_water': 'Distance walked on water',
+    'walk_under_water': 'Distance walked under water', 'boat': 'Distance by boat',
+    'minecart': 'Distance by minecart', 'horse': 'Distance by horse', 'pig': 'Distance by pig',
+}
+
+
 def stat_label(category, key):
     if category == 'scoreboard':
         return f'Scoreboard · {key}'
     if category == 'minecraft:custom':
+        bare = _bare(key)
+        if bare.endswith('_one_cm'):
+            what = bare[:-len('_one_cm')]
+            return DISTANCE_LABELS.get(what, f'Distance by {what.replace("_", " ")}')
         return _words(key)
     return f'{_words(category)} · {_words(key)}'
 
@@ -119,6 +133,48 @@ def badge_name(badge_key, badge_settings):
     return badge_key
 
 
+def _badge_family(badge_key, badge_settings):
+    """(family, tier rank) of a badge key; higher rank = higher tier."""
+    if badge_key in FIXED_BADGES:
+        return badge_key, 0
+    family, _, rest = badge_key.partition(':')
+    if family in TIER_NAMES:
+        tiers = list((badge_settings or {}).get(TIER_NAMES[family][0]) or [])
+        try:
+            return family, tiers.index(int(rest)) + 1
+        except ValueError:
+            return family, 0
+    if family == 'cat':
+        category, _, tier = rest.rpartition(':')
+        return f'cat:{category}', int(tier) if tier.isdigit() else 0
+    return badge_key, 0
+
+
+def badge_summary(badges, badge_settings, server_order):
+    """Only the highest tier of each badge family per server, servers with the same badge
+    grouped: ['Crafter III (SMP)', 'Champion (CMP, BUILDING)', ...]. Families in the
+    order they were first earned, higher tiers first, servers in `server_order`."""
+    best, families = {}, []
+    for b in badges or []:
+        family, rank = _badge_family(b['badge_key'], badge_settings)
+        if family not in families:
+            families.append(family)
+        k = (family, b.get('server_key'))
+        if k not in best or rank > best[k][0]:
+            best[k] = (rank, b['badge_key'])
+    pos = {s: i for i, s in enumerate(server_order or [])}
+    out = []
+    for family in families:
+        names = {}
+        for (f, server), (rank, key) in best.items():
+            if f == family:
+                names.setdefault(badge_name(key, badge_settings), [rank, []])[1].append(server)
+        for name, (_, servers) in sorted(names.items(), key=lambda kv: -kv[1][0]):
+            servers = sorted((s for s in servers if s), key=lambda s: (pos.get(s, len(pos)), s))
+            out.append(f'{name} ({", ".join(s.upper() for s in servers)})' if servers else name)
+    return out
+
+
 def when_text(at, earliest_known, approximate):
     if earliest_known:
         return 'before tracking'
@@ -180,9 +236,7 @@ def player_card(p, badge_settings, head_url, page_url):
         e.set_thumbnail(url=head_url)
 
     _field(e, 'Best ranks', _best_ranks(p))
-    badges = [f'{badge_name(b["badge_key"], badge_settings)}'
-              + (f' ({b["server_key"].upper()})' if b.get('server_key') else '')
-              for b in p.get('badges') or []]
+    badges = badge_summary(p.get('badges'), badge_settings, p.get('servers'))
     _field(e, 'Badges', [', '.join(badges)] if badges else [])
 
     milestones = [m for m in _dated_first(p.get('milestones') or []) if not m.get('earliest_known')][:5]

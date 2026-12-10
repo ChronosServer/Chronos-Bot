@@ -2,8 +2,8 @@
 
 Everything comes from the stats API (Chronos-Library/statsApiLibrary.py), so bots,
 the slur filter, merged alts and former names behave exactly as on the website.
-info / me / compare are open to everyone; link is for members only. Nothing depends on
-being linked: it only saves typing your name in /player me."""
+/player and /compare are open to everyone; /link is for members only. Nothing depends on
+being linked: it only lets /player with no name show your own card."""
 import json
 import os
 import sys
@@ -125,44 +125,35 @@ class player(commands.Cog):
 
     # --- commands --------------------------------------------------------------
 
-    @commands.hybrid_group(name='player', invoke_without_command=True,
-                           description='Player stats cards, comparisons and account links',
-                           help='`!!player info <name>`, `!!player me`, `!!player compare <p1> <p2> ...`, '
-                                '`!!player link <name>` (members), `!!player unlink`')
-    async def player(self, ctx):
-        await ctx.send(embed=_reply(
-            'Usage: `/player info <name>`, `/player me`, `/player compare <p1> <p2> [...]`, '
-            '`/player link <minecraft name>` (members), `/player unlink`'))
-
-    @player.command(name='info', description="A player's stats card", help='`!!player info <name> [scope] [include_bots]`')
-    @app_commands.describe(name='Minecraft name (current or former) or uuid',
-                           scope='all, smp, cmps or one server', include_bots='Count bots in ranks')
-    async def info(self, ctx, name: str, scope: str = 'all', include_bots: bool = False):
+    @commands.hybrid_command(name='player', description="A player's stats card (no name = your linked account)",
+                             help='`!!player [name] [scope] [include_bots]`; no name = your linked account (`/link`)')
+    @app_commands.describe(name='Minecraft name, current or former (default: your account linked with /link)',
+                           scope='all, smp, cmps or one server (default: all)',
+                           include_bots='Count bots in the ranks (default: off)')
+    async def player(self, ctx, name: Optional[str] = None, scope: str = 'all', include_bots: bool = False):
         await ctx.defer()
+        if not name:
+            link = self.links.get(ctx.author.id)
+            if link is None:
+                await ctx.send(embed=_reply(
+                    "Give a name (`/player <name>`), or link your Minecraft account first: "
+                    'members can use `/link <minecraft name>`.'))
+                return
+            name = link['uuid']
         await self._send_card(ctx, name, scope, include_bots)
 
-    @player.command(name='me', description='Your own stats card (needs /player link)', help='`!!player me [scope] [include_bots]`')
-    @app_commands.describe(scope='all, smp, cmps or one server', include_bots='Count bots in ranks')
-    async def me(self, ctx, scope: str = 'all', include_bots: bool = False):
-        await ctx.defer()
-        link = self.links.get(ctx.author.id)
-        if link is None:
-            await ctx.send(embed=_reply(
-                "You haven't linked a Minecraft account. Members can link one with "
-                '`/player link <minecraft name>`; anyone can use `/player info <name>`.'))
-            return
-        await self._send_card(ctx, link['uuid'], scope, include_bots)
-
-    @player.command(name='compare', description='Compare 2-6 players', help=(
-        '`!!player compare <p1> <p2> [p3..p6]` (default stats); '
-        'use the slash command `/player compare` to pick stats, scope or range'))
+    @commands.hybrid_command(name='compare', description='Compare 2-6 players side by side', help=(
+        '`!!compare <p1> <p2> [p3..p6]` (default stats); '
+        'use the slash command `/compare` to pick stats, scope or range'))
     @app_commands.rename(time_range='range')
-    @app_commands.describe(p1='Player', p2='Player', p3='Player', p4='Player', p5='Player', p6='Player',
-                           stat1='Stat (empty = play time, deaths, mob kills, distance walked, jumps)',
-                           stat2='Stat', stat3='Stat', stat4='Stat', stat5='Stat',
-                           scope='all, smp, cmps or one server',
-                           time_range='Show the gain over this period instead of totals (1w, 1m, all ...)',
-                           include_bots='Count bots')
+    @app_commands.describe(p1='Player', p2='Player', p3='Player (default: none)', p4='Player (default: none)',
+                           p5='Player (default: none)', p6='Player (default: none)',
+                           stat1='Stat (default: play time, deaths, mob kills, distance walked, jumps)',
+                           stat2='Stat (default: none)', stat3='Stat (default: none)',
+                           stat4='Stat (default: none)', stat5='Stat (default: none)',
+                           scope='all, smp, cmps or one server (default: all)',
+                           time_range='Gain over this period: 1d, 1w, 1m, 6m, 1y, all (default: totals)',
+                           include_bots='Count bots (default: off)')
     async def compare(self, ctx, p1: str, p2: str, p3: Optional[str] = None, p4: Optional[str] = None,
                       p5: Optional[str] = None, p6: Optional[str] = None,
                       stat1: Optional[str] = None, stat2: Optional[str] = None, stat3: Optional[str] = None,
@@ -212,7 +203,8 @@ class player(commands.Cog):
             embed.description = f'{embed.description}\n{note}' if embed.description else note
         await ctx.send(embed=embed)
 
-    @player.command(name='link', description='Link your Minecraft account (members only)', help='`!!player link <minecraft name>` (Member/Trial/Inactive Only)')
+    @commands.hybrid_command(name='link', description='Link your Minecraft account (members only)',
+                             help='`!!link <minecraft name>`: then `/player` with no name shows you (Member/Trial/Inactive Only)')
     @app_commands.describe(name='Your Minecraft name')
     @commands.guild_only()
     async def link(self, ctx, name: str):
@@ -233,13 +225,14 @@ class player(commands.Cog):
             await ctx.send(embed=_reply(
                 f'**{shown}** is already linked to <@{e.discord_id}>. Ask an admin to unlink it.'))
             return
-        await ctx.send(embed=_reply(f'Linked to **{shown}**. `/player me` now shows your card.'))
+        await ctx.send(embed=_reply(f'Linked to **{shown}**. `/player` with no name now shows your card.'))
 
-    @player.command(name='unlink', description='Remove your account link (admins: anyone\'s)', help='`!!player unlink [user]` (user: Admin Only)')
-    @app_commands.describe(user='Admins only: whose link to remove')
+    @commands.hybrid_command(name='unlink', description="Remove your account link (admins: anyone's)",
+                             help='`!!unlink [user]` (user: Admin Only)')
+    @app_commands.describe(user='Admins only: whose link to remove (default: yours)')
     @commands.guild_only()
     # not Optional[...]: in the text form a failed Optional converter silently gives None,
-    # so `!!player unlink <typo>` would remove the caller's own link
+    # so `!!unlink <typo>` would remove the caller's own link
     async def unlink(self, ctx, user: discord.Member = None):
         await ctx.defer(ephemeral=True)
         target = user or ctx.author
@@ -263,7 +256,7 @@ class player(commands.Cog):
         return _choices((display_name(p.get('name'), p['uuid']), p.get('name') or p['uuid'])
                         for p in res.get('players') or [])
 
-    @info.autocomplete('name')
+    @player.autocomplete('name')
     @link.autocomplete('name')
     async def name_autocomplete(self, interaction: discord.Interaction, current: str):
         return await self._player_choices(current)
@@ -295,8 +288,7 @@ class player(commands.Cog):
                   for o in res.get('objectives') or []]
         return _choices(pairs)
 
-    @info.autocomplete('scope')
-    @me.autocomplete('scope')
+    @player.autocomplete('scope')
     @compare.autocomplete('scope')
     async def scope_autocomplete(self, interaction: discord.Interaction, current: str):
         try:

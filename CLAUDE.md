@@ -152,9 +152,14 @@ above). Missing flag = bot (fail closed). Default-excluded from leaderboards, to
   - Website files: `webserver` writes to `server.webserver_path`; `syncCommand` and
     `membersExport` write JSON to `<website_path>/data/`.
 
-## `/player` (commands/playerCommand.py, 2026-12-10)
-Design: `docs/superpowers/specs/2026-12-10-player-command-design.md`. `info` / `me` / `compare`
-(anyone) and `link` / `unlink` (members; admins may unlink anyone). Data **only from the stats
+## `/player`, `/compare`, `/link`, `/unlink` (commands/playerCommand.py, 2026-12-10)
+Design: `docs/superpowers/specs/2026-12-10-player-command-design.md`. Owner's layout
+(2026-12-10, replaced `/player info|me|compare|link|unlink`): `/player [name]` (no name = your
+linked account), `/compare` (anyone), `/link` (members), `/unlink` (own; admins anyone's).
+Discord can't give one slash command both options and subcommands, hence separate commands.
+**Every optional slash option says its default in its description** (owner; a test checks
+it). The card shows only the highest badge tier per family and server, servers grouped
+(`badge_summary`); `*_one_cm` stats read "Distance walked" etc. Data **only from the stats
 API** (`Chronos-Library/statsApiLibrary.py`, aiohttp), never the DB, so the site's rules apply.
 Embeds built in `playerFormatLibrary.py` (units + badge names per `docs/STATS_API.md`). Links:
 `player_links.json` (git-ignored, `playerLinkLibrary.py`, one account per Discord user and vice
@@ -206,6 +211,9 @@ What they write to `<website_path>/data/`:
   Each entry also has `id` (Discord user id, a **string**: too big for a JS number),
   `username`, `global_name` (null if none); `avatar` is the account's own, not a per-server
   one (members joke-rename each other; the site keys people on `id`, 2026-11-26).
+  `minecraft`: the account linked with `/link`, `{"uuid", "name"}` (name as at link time), or
+  null; the site links the member to `/stats/player/?p=<uuid>` (2026-12-10). A broken
+  `player_links.json` exports everyone with `null`, never stops the export.
 - `archive.json` posts and every `messages` entry carry `author_id` (string),
   `author_username`, `author_global_name` next to `author` / `author_avatar`. A saved thread
   without `author_id` is fetched once more instead of reused. The archive sync saves its
@@ -405,7 +413,7 @@ tables) → SQLite → `api/` (FastAPI, read-only) → nginx `/api/stats/*` → 
 | `deploy/` | systemd units (snapshot, timer, api) + nginx snippet; `update.sh` (git-pull updater, see Deploy) + `check_config.py` |
 | `bot/merge_players.py`, `api/merges.py`, `player_merges.json` | account merges (alt → main): the one-time fold, the parser, the owner's list |
 | `bot/history_fill.py` | the 0 rows a server's first live run implies (keys only in backups) |
-| `tests/` | pytest, 650 tests (stats, the bolt map scanner's `test_boltmap_*`, `/player` and the weekly recap `test_player_*` / `test_recap*`; the other Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
+| `tests/` | pytest, 655 tests (stats, the bolt map scanner's `test_boltmap_*`, `/player` and the weekly recap `test_player_*` / `test_recap*`; the other Discord commands have none), synthetic worlds built through the real snapshot write path, no network; tests never read the repo's config.json or player_merges.json (autouse fixtures; `api_config` writes a config) |
 | `docs/STATS_PLAN.md` | agreed scope, hard rules, build order/status |
 | `docs/STATS_API.md` | the HTTP contract for the website (copy into the website repo) |
 | `docs/STATS_DATABASE.md` | operator guide: config, first setup, upgrade, health checks, backup, reset |

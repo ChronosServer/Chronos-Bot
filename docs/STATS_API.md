@@ -345,7 +345,11 @@ The player profile ("dossier"). Params: `scope`, `include_bots`.
   to the main one. `/player/<alt name or uuid>` returns the main player, so the response
   `uuid`/`name` can differ from what was asked; use them for links. The alt never appears
   in search or leaderboards. `/compare` resolves the same way.
-- `milestones` holds the latest 50 entries (`settings.limits.player_milestones`).
+- `milestones` holds 50 entries (`settings.limits.player_milestones`): the dated ones first
+  (`earliest_known: 0`, incl. `approximate`), newest first, then the "already reached before
+  tracking" ones (`earliest_known: 1`), as in `/milestones`. (Before 2026-12-10 it was newest
+  `at` first, and a server's seeded "before tracking" rows, stamped with its first live run,
+  could fill all 50.)
 - "Best ranks" = sort `stats` by `rank / of`.
 - `stats` and `scoreboards` leave out values of 0 (summed over the scope): an unused
   stat (or a junk key such as `crafted/minecraft:air`) or a reset score has no rank.

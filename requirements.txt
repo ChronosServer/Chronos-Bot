@@ -1,5 +1,7 @@
 # Discord bot
 discord.py==2.7.1
+# the stats API client of /player, /compare and the weekly recap (also a discord.py dependency)
+aiohttp==3.14.5
 parse==1.22.4
 psutil==7.2.2
 rcon==2.4.9

@@ -107,7 +107,7 @@ def run(coro):
 
 def test_info_card(cog):
     ctx = Ctx()
-    run(cog.info.callback(cog, ctx, "alice"))
+    run(cog.player.callback(cog, ctx, "alice"))
     d = ctx.last
     assert d["title"] == "Alice"
     assert d["footer"]["text"] == "Chronos™"
@@ -118,14 +118,14 @@ def test_info_card(cog):
 
 def test_info_unknown_player(cog):
     ctx = Ctx()
-    run(cog.info.callback(cog, ctx, "nobody_here"))
+    run(cog.player.callback(cog, ctx, "nobody_here"))
     assert ctx.last["description"] == "Player not found."
 
 
 def test_api_down(cog):
     cog.api.down = True
     ctx = Ctx()
-    run(cog.info.callback(cog, ctx, "Alice"))
+    run(cog.player.callback(cog, ctx, "Alice"))
     assert ctx.last["description"].startswith("Stats are unavailable")
 
 
@@ -161,20 +161,20 @@ def test_compare_same_player_twice_shows_api_error(cog):
 
 def test_me_without_link(cog):
     ctx = Ctx()
-    run(cog.me.callback(cog, ctx))
-    assert "/player link" in ctx.last["description"]
+    run(cog.player.callback(cog, ctx))
+    assert "/link" in ctx.last["description"]
 
 
 def test_link_me_unlink(cog):
     ctx = Ctx(user_id=7)
     run(cog.link.callback(cog, ctx, "Alice"))
     assert ctx.last["description"].startswith("Linked to **Alice**")
-    run(cog.me.callback(cog, ctx))
+    run(cog.player.callback(cog, ctx))
     assert ctx.last["title"] == "Alice"
     run(cog.unlink.callback(cog, ctx))
     assert ctx.last["description"] == "Your link was removed."
-    run(cog.me.callback(cog, ctx))
-    assert "/player link" in ctx.last["description"]
+    run(cog.player.callback(cog, ctx))
+    assert "/link" in ctx.last["description"]
 
 
 def test_link_needs_member_role(cog):
@@ -204,7 +204,7 @@ def test_unlink_other_needs_admin(cog):
 
 
 def test_unlink_text_form_typo_is_an_error_not_your_own_link(cog):
-    """`!!player unlink <typo>`: the member converter must fail, not fall back to None
+    """`!!unlink <typo>`: the member converter must fail, not fall back to None
     (which would remove the caller's own link)."""
     from discord.ext import commands
     from discord.ext.commands.view import StringView
@@ -227,14 +227,14 @@ def _raise(status, message):
 def test_long_api_error_is_clipped(cog):
     cog.api.get = _raise(400, "bad " * 2000)
     ctx = Ctx()
-    run(cog.info.callback(cog, ctx, "Alice"))
+    run(cog.player.callback(cog, ctx, "Alice"))
     assert len(ctx.last["description"]) <= 4096
 
 
 def test_422_is_a_plain_message(cog):
     cog.api.get = _raise(422, "[{'loc': ['query', 'x'], 'msg': 'junk'}]")
     ctx = Ctx()
-    run(cog.info.callback(cog, ctx, "Alice"))
+    run(cog.player.callback(cog, ctx, "Alice"))
     assert ctx.last["description"] == "Invalid input."
 
 
@@ -242,3 +242,22 @@ def test_compare_names_the_missing_player(cog):
     ctx = Ctx()
     run(cog.compare.callback(cog, ctx, "Alice", "nobody_here"))
     assert ctx.last["description"] == "Player `nobody_here` not found."
+
+
+def test_commands_and_option_defaults(cog):
+    """/player [name] (empty = you), /compare, /link, /unlink; every optional slash option
+    says its default (the owner: 'it should tell you what defaults are')."""
+    import discord
+    from discord.ext import commands
+
+    async def main():
+        bot = commands.Bot(command_prefix="!!", intents=discord.Intents.default())
+        await bot.add_cog(type(cog)(bot))
+        return {c.name: c for c in bot.tree.get_commands()}
+
+    cmds = run(main())
+    assert set(cmds) == {"player", "compare", "link", "unlink"}
+    for cmd in cmds.values():
+        for p in cmd.parameters:
+            if not p.required:
+                assert "default" in p.description.lower(), f"/{cmd.name} {p.name}: {p.description}"
